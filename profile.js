@@ -2,7 +2,7 @@
 // ===== profile.js =====
 // 닉네임 / 색상 — 색상 목록, 변하는 색(무지개 등), 프로필 화면.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['profile.js'] = '2026.11.24-1';
+FV['profile.js'] = '2026.11.24-3';
 
 const TIERS = ['기본', '희귀', '전설'];
 
@@ -46,6 +46,7 @@ function applyColors() {                           // 선택한 색을 게임 �
   let mine = c.hex, foe = c.foe;
   animColor = !!c.anim; SHINE.on = !!c.shine;
   if (c.anim && ANIM[c.anim]) { const r = ANIM[c.anim](clock); mine = r[0]; foe = r[1]; }
+  if (S && S.event && S.event.color && screen === 'game') foe = S.event.color;   // 특별 지휘관은 정해진 색 (좀비·외계인·잭팟)
   HEX[1] = mine; HEX[2] = foe;
   COL[1] = [1, 3, 5].map(i => parseInt(mine.slice(i, i + 2), 16));
   COL[2] = [1, 3, 5].map(i => parseInt(foe.slice(i, i + 2), 16));

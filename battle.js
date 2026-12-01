@@ -2,7 +2,7 @@
 // ===== battle.js =====
 // 전투 계산 — 소환, 피해, 캐릭터별 행동(기사·궁수·런처 등), 투사체, 게임 시작/종료.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['battle.js'] = '2026.11.24-1';
+FV['battle.js'] = '2026.11.24-3';
 
 function newGame(real) {
   S = { phase: 'prep', t: CFG.PREP, coin: [CFG.START_COIN, CFG.START_COIN],
@@ -32,15 +32,18 @@ function endBattle() {
 function spawn(team, type, x, y, free, mods) {    // free = 소환 카드가 아닌 소환(캐슬/졸병), mods = 능력치 배율
   let d = CFG.UNITS[type] || EXTRA[type];
   if (mods) { d = Object.assign({}, d); d.hp = Math.round(d.hp * (mods.hp || 1)); d.atk *= mods.atk || 1; d.spd *= mods.spd || 1; }
+  if (team === 2 && S.event && S.event.mods) { const m = S.event.mods; d = Object.assign({}, d); d.hp = Math.round(d.hp * (m.hp || 1)); d.atk *= m.atk || 1; }   // 좀비/잭팟 이벤트 능력치
   const u = { team, type, d, x, y, hp: d.hp, max: d.hp, cd: 0, hit: 0,
     face: team === 1 ? -Math.PI / 2 : Math.PI / 2, turn: 0, wx: x, wy: y, wt: 0, acc: 0, spray: false, born: S.phase,
     card: team === 1 && !free, nobar: !!d.nobar, elite: !!(mods && mods.elite), shield: d.shield || 0, shMax: d.shield || 0, inv: (S.phase === 'battle' && !free) ? CFG.SPAWN_SHIELD : 0, rs: 'walk', hits: [], seed: Math.random() * TAU };
   if (!free) applyAug(u, team === 1 ? undefined : (S.aiAugs || {})[type]);   // 내 소환 카드는 해금한 증강, AI는 랜덤 증강이 자동 적용
+  if (team === 2 && S.event) { if (S.event.type === 'zombie') { u.zombie = true; u.zgen = 0; } if (S.event.type === 'jackpot') u.glow = true; }
   S.units.push(u);
+  return u;
 }
 
 function pickSpot(team, type, yMin, yMax) {
-  const r = CFG.UNITS[type].r; let x, y;
+  const r = UDEF(type).r; let x, y;
   for (let i = 0; i < 25; i++) {
     x = r + Math.random() * (W - 2 * r);
     y = Math.min(H - r, Math.max(r, yMin + Math.random() * (yMax - yMin)));
@@ -117,6 +120,8 @@ function think(u, dt) {
   if (D.ai === 'flame') return flame(u, dt, e, d);
   if (D.ai === 'witch' || D.ai === 'mage') return cast(u, dt, e, d);
   if (D.ai === 'castle') return castle(u, dt, e, d);
+  if (D.ai === 'ufo') return ufo(u, dt);
+  if (D.ai === 'blackhole') return blackhole(u, dt);
   if (D.ai === 'arma') return arma(u, dt, e, d);
   if (D.ai === 'flower') return bloom(u, dt, e, d);
 
@@ -126,7 +131,7 @@ function think(u, dt) {
     else forward(u, dt);
     if (D.trail) paint(u.x, u.y, D.trail, u.team);
 
-  } else if (u.type === 'archer') {                // 궁수: 사거리 안이면 발사, 아니면 적을 향해 전진
+  } else if (D.ai === 'ranged') {                // 궁수: 사거리 안이면 발사, 아니면 적을 향해 전진
     if (e && d <= D.range) {
       if (u.cd <= 0) { fireArrow(u, e); u.cd = D.rate; }
     } else if (e) moveTo(u, e.x, e.y, dt);
@@ -360,7 +365,7 @@ function update(dt) {
 
   S.incomeT += dt;
   while (S.incomeT >= incomeEvery()) {          // 5초마다 코인 +1 (플레이어, AI 모두)
-    S.incomeT -= incomeEvery(); S.coin[0]++; S.coin[1]++;
+    S.incomeT -= incomeEvery(); S.coin[0]++; S.coin[1] += aiIncome();
     // (AI 지원군은 아래 aiBattle이 판단해요)
   }
   S.aiT = (S.aiT || 0) - dt; if (S.aiT <= 0) { S.aiT = .8; aiBattle(); }       // AI 지휘관이 0.8초마다 상황을 보고 판단
@@ -406,6 +411,8 @@ function processDeaths() {                         // 죽은 캐릭터 처리 (�
     u.dead = true;
     if (u.team === 1 && u.card) S.stats.deaths[u.type] = (S.stats.deaths[u.type] || 0) + 1;
     if (u.team === 2 && u.type !== 'egg' && u.lastHit && u.lastHit.team === 1) { S.stats.kills[u.lastHit.type] = (S.stats.kills[u.lastHit.type] || 0) + 1; S.stats.killsTotal++; }
+    if (u.team === 2 && S.event && S.event.type === 'jackpot' && u.type !== 'egg') S.event.kills++;   // 보석 잭팟: 처치 수 세기
+    if (u.team === 1 && S.event && S.event.type === 'zombie' && u.lastHit && u.lastHit.zombie && (u.lastHit.zgen || 0) < ZOMBIE.maxGen && CFG.UNITS[u.type] && u.type !== 'castle') reviveZombie(u);   // 좀비에게 죽으면 적 좀비로 부활
     const k = u.lastHit;
     if (k && k.hp > 0 && k.vamp) k.hp = Math.min(k.max, k.hp + k.max * k.vamp);
     if (!u.au) continue;
@@ -419,4 +426,34 @@ function processDeaths() {                         // 죽은 캐릭터 처리 (�
       S.zones.push({ x: u.x, y: u.y, r: u.d.zone, team: u.team, t: u.d.zoneTime, amp: u.au.includes(4) ? .1 : 0 });
     }
   }
+}
+
+/* ---- 외계인 이벤트 / 좀비 부활 ---- */
+Object.assign(EXTRA, ALIEN_UNITS);                  // 외계인 전용 유닛을 특수 유닛 목록에 추가
+const UDEF = t => CFG.UNITS[t] || EXTRA[t];          // 소환 카드든 특수 유닛이든 능력치 찾기
+
+function ufo(u, dt) {                              // UFO: 일정 주기로 외계인을 만들어요 (UFO 하나당 살아있는 외계인 수 제한)
+  u.kids = (u.kids || []).filter(k => k.hp > 0);
+  u.ut = (u.ut === undefined ? ALIEN.ufoEvery * .5 : u.ut) - dt;
+  if (u.ut <= 0 && u.kids.length < ALIEN.ufoCap) {
+    u.ut = ALIEN.ufoEvery; u.flip = !u.flip;
+    u.kids.push(spawn(u.team, u.flip ? 'slime' : 'raygun', u.x, u.y, true));
+    S.fx.push({ x: u.x, y: u.y, t: 0, team: u.team, r: 10 });
+  }
+}
+
+function blackhole(u, dt) {                        // 블랙홀: 외계인이 아닌 상대를 천천히 끌어당기고 살짝 느리게 (피해 없음)
+  for (const e of S.units) {
+    if (e.team === u.team || e.hp <= 0 || e.d.alien || !e.d.spd) continue;
+    const dx = u.x - e.x, dy = u.y - e.y, d = Math.hypot(dx, dy);
+    if (d > ALIEN.pullRange || d < 8) continue;
+    e.x += dx / d * ALIEN.pull * dt; e.y += dy / d * ALIEN.pull * dt;
+    if (!e.slowImm) e.slowT = Math.max(e.slowT || 0, .12);
+  }
+}
+
+function reviveZombie(u) {                         // 쓰러진 아군이 그 자리에서 적 좀비로 부활
+  const z = spawn(2, u.type, u.x, u.y, true);
+  z.zombie = true; z.zgen = (u.lastHit.zgen || 0) + 1; z.hp = Math.max(1, Math.round(z.max * ZOMBIE.reviveHp));
+  S.fx.push({ x: u.x, y: u.y, t: 0, team: 2, r: 14 });
 }

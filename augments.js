@@ -2,7 +2,7 @@
 // ===== augments.js =====
 // 증강 — 증강 설명표(AUG), 증강 효과 적용, 증강 화면.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['augments.js'] = '2026.11.24-1';
+FV['augments.js'] = '2026.11.24-3';
 
 const AUG = {                                      // [이름, 설명] — 효과는 아래 applyAug / augTick 등에서 구현
   knight: [['든든한 탱커', '체력 +10%'], ['집단지성', '반경 70 안에 아군 기사가 있으면 체력을 초당 2%씩 회복 (오버힐 없음)'], ['멋있는 전사', '체력이 50% 미만이면 이동속도 +30%, 공격속도 1.5배'], ['쉴드 장착', '원거리 공격으로 받는 피해 25% 감소'], ['용맹함', '체력과 공격력 +25%']],
@@ -98,7 +98,7 @@ function fireArrow(u, e) {                         // 궁수 공격 (파워샷, 
   const D = u.d, au = u.au || [];
   u.shots = (u.shots || 0) + 1;
   const dmg = D.atk * (au.includes(5) && u.shots % 3 === 0 ? 1.4 : 1);
-  if (au.includes(4)) {
+  if (au.includes(4) || D.pierce) {
     const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) || 1;
     S.shots.push({ k: 'parrow', team: u.team, x: u.x, y: u.y, vx: dx / d, vy: dy / d, a: Math.atan2(dy, dx), left: D.range + 30, hit: [], dmg, d: D, src: u });
   } else S.shots.push({ k: 'arrow', team: u.team, x: u.x, y: u.y, tgt: e, tx: e.x, ty: e.y, dmg, a: 0, d: D, src: u });

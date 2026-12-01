@@ -2,7 +2,7 @@
 // ===== ai.js =====
 // AI 지휘관 — 지휘관 목록, 덱, 배치 구역, 상성표, 특별 이벤트, 전투 중 AI 운영.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['ai.js'] = '2026.11.24-1';
+FV['ai.js'] = '2026.11.24-3';
 
 function aiBuyOne() {
   const names = Object.keys(CFG.UNITS).filter(k => CFG.UNITS[k].cost <= S.coin[1] && S.aiPool.includes(k));   // AI는 내 리그에 열린 캐릭터만
@@ -125,6 +125,7 @@ function pickCommander() {                         // 내 리그에서 등장할
   if (S.event) return specialCommander(S.event);
   const lg = Math.floor(SAVE.power / 100), pool = S.aiPool;
   let ok = COMMANDERS.filter(c => lg >= (c.min || 0) && (c.need || []).every(k => pool.includes(k)));
+  if (!ok.length) ok = [COMMANDERS[0]];                // (혹시 조건에 맞는 지휘관이 없어도 멈추지 않게)
   if (ok.length > 1) ok = ok.filter(c => c.id !== lastCmd);
   let r = Math.random() * ok.reduce((t, c) => t + (c.w || 1), 0), pick = ok[0];
   for (const c of ok) { r -= (c.w || 1); if (r <= 0) { pick = c; break; } }
@@ -165,7 +166,7 @@ function bestCounterDeck() {
 }
 
 function specFor(type, deck) {                     // 이 캐릭터의 정석 배치 규칙 (+ 증강에 따른 배치 변화)
-  const base = ZONE[type] || (CFG.UNITS[type].range > 0 ? ZONE.archer : ZONE.knight);
+  const base = ZONE[type] || (UDEF(type).range > 0 ? ZONE.archer : ZONE.knight);
   const sp = Object.assign({}, base, (deck.place && deck.place[type]) || {});
   const au = S.aiAugs || {}, has = (k, n) => (au[k] || []).includes(n);
   S.augUse = S.augUse || {};
@@ -178,7 +179,7 @@ function specFor(type, deck) {                     // 이 캐릭터의 정석 �
 }
 
 function layout(n, sp, type) {                     // 한 종류 n마리의 정석 위치들
-  const span = MID - 36, yOf = d => MID - 16 - d * span, rr = CFG.UNITS[type].r, pts = [];
+  const span = MID - 36, yOf = d => MID - 16 - d * span, rr = UDEF(type).r, pts = [];
   if (sp.behind) {                                 // 지정한 캐릭터(예: 타이탄) 바로 뒤에 모아서
     let ref = [];
     for (const bt of [].concat(sp.behind)) { ref = S.units.filter(u => u.team === 2 && u.type === bt); if (ref.length) break; }   // 첫 번째로 있는 탱커 뒤에
@@ -224,7 +225,7 @@ function placeDeck(deck, acc) {                    // 덱을 소환해서 배치
   const ORD = ['titan', 'arma', 'castle', 'knight', 'fire', 'flower', 'assassin', 'launcher', 'archer', 'witch', 'mage', 'chicken'];
   const ord = k => { const i = ORD.indexOf(k); return i < 0 ? 50 : i; };
   Object.keys(deck.cards).filter(k => deck.cards[k] > 0).sort((a, b) => ord(a) - ord(b)).forEach(type => {
-    const n = deck.cards[type], r = CFG.UNITS[type].r, pts = layout(n, specFor(type, deck), type);
+    const n = deck.cards[type], r = UDEF(type).r, pts = layout(n, specFor(type, deck), type);
     for (let i = 0; i < n; i++) {
       let x = pts[i][0], y = pts[i][1];
       if (!(Math.random() < acc)) { const q = pickSpot(2, type, 20, MID - 20); x = q[0]; y = q[1]; }   // 실수: 엉뚱한 자리
@@ -240,8 +241,8 @@ function aiPrep() {                                // 준비 시간에 AI가 덱
     const id = c.scout ? bestCounterDeck() : c.decks[Math.floor(Math.random() * c.decks.length)];
     const def = c.deckDef || DECKS[id];
     S.deckName = def.name;
-    const deck = resolveDeck(def, S.aiPool, c.budget);
-    S.aiAugs = rollAiAugs(Object.keys(deck.cards));
+    const deck = c.raw ? { cards: Object.assign({}, def.cards), place: def.place || {} } : resolveDeck(def, S.aiPool, c.budget);
+    S.aiAugs = c.raw ? {} : rollAiAugs(Object.keys(deck.cards));
     placeDeck(deck, S.acc);
     S.coin[1] = 0;
     return;
@@ -264,27 +265,44 @@ const HORDES = [
   { key: 'arma',     name: '아르마딜로 돌격대', cards: { arma: 10, knight: 10 } }
 ];
 
-function rollEvent() {                             // 이번 판에 특별 지휘관이 나올지 판정
+function rollEvent() {                             // 이번 판에 특별 지휘관이 나올지, 나온다면 어떤 종류인지 판정
   const gap = Number(SAVE.evGap) || 0;
   if (SAVE.power < EVENT_MIN_POWER || gap < EVENT_MIN_GAP || !(gap >= EVENT_MAX_GAP || Math.random() < EVENT_CHANCE)) { SAVE.evGap = gap + 1; persist(); return null; }
   SAVE.evGap = 0; persist();
   const kinds = Object.keys(EVENT_WEIGHTS);
   let r = Math.random() * kinds.reduce((t, k) => t + EVENT_WEIGHTS[k], 0), type = kinds[0];
   for (const k of kinds) { r -= EVENT_WEIGHTS[k]; if (r <= 0) { type = k; break; } }
-  const desc = type === 'aug' ? `증강을 잔뜩 단 지휘관! (증강 수 ×${EVENT_AUG_MULT})` : `${EVENT_HORDE_BUDGET}코인으로 시작하는 군단 지휘관!`;
-  return { type, pal: EVENT_PALETTES[type], desc };
+  const desc = {
+    aug: `증강을 잔뜩 단 지휘관! (증강 수 ×${EVENT_AUG_MULT})`,
+    horde: `${EVENT_HORDE_BUDGET}코인으로 시작하는 군단 지휘관!`,
+    zombie: '좀비 군단! 쓰러진 아군이 좀비로 부활해요',
+    alien: '외계인 군단! UFO와 블랙홀을 조심하세요',
+    jackpot: '보석 잭팟! 적은 유리몸이지만 끝없이 나와요'
+  }[type];
+  const pal = EVENT_PALETTES[type] || 0, ev = { type, pal, desc, rewardText: pal ? `이기면 팔레트 +${pal}` : '' };
+  if (type === 'zombie') { ev.mods = { hp: ZOMBIE.hp, atk: ZOMBIE.atk }; ev.color = zombieColor(); }
+  if (type === 'alien') ev.color = EVENT_COLORS.alien;
+  if (type === 'jackpot') { ev.mods = { hp: JACKPOT.hp }; ev.color = EVENT_COLORS.jackpot; ev.kills = 0; ev.rewardText = `처치 1명당 💎 ${JACKPOT.gemsPerKill} (승패 무관)`; }
+  return ev;
 }
 
 function specialCommander(ev) {
   const names = EVENT_NAMES[ev.type], name = names[Math.floor(Math.random() * names.length)];
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
   if (ev.type === 'horde') {
-    const hs = HORDES.filter(h => S.aiPool.includes(h.key)), h = hs[Math.floor(Math.random() * hs.length)];
+    const h = pick(HORDES.filter(x => S.aiPool.includes(x.key)));
     S.coin[1] = EVENT_HORDE_BUDGET;
     return { id: 'ev-horde', name, style: h.name, decks: ['horde'], deckDef: h, budget: EVENT_HORDE_BUDGET, accFixed: true, event: 'horde' };
   }
+  if (ev.type === 'zombie') return { id: 'ev-zombie', name, style: '좀비', decks: ['zombie'], deckDef: pick(ZOMBIE_DECKS), accFixed: true, event: 'zombie' };
+  if (ev.type === 'alien') {
+    S.coin[1] = EVENT_ALIEN_BUDGET;
+    return { id: 'ev-alien', name, style: '외계인', decks: ['alien'], deckDef: ALIEN_DECK, budget: EVENT_ALIEN_BUDGET, raw: true, accFixed: true, event: 'alien' };
+  }
+  if (ev.type === 'jackpot') return { id: 'ev-jackpot', name, style: '보석 잭팟', decks: ['jackpot'], deckDef: JACKPOT_DECK, accFixed: true, event: 'jackpot' };
   const lg = Math.floor(SAVE.power / 100);         // 증강 마스터: 평범한 지휘관의 덱을 쓰되 증강이 훨씬 많음
   const base = COMMANDERS.filter(c => c.id !== 'chaos' && lg >= (c.min || 0) && (c.need || []).every(k => S.aiPool.includes(k)));
-  return Object.assign({}, base[Math.floor(Math.random() * base.length)], { name, event: 'aug', accFixed: true });
+  return Object.assign({}, pick(base), { name, event: 'aug', accFixed: true });
 }
 
 const LATE_GOOD = ['archer', 'knight', 'titan', 'assassin', 'launcher', 'fire', 'chicken'];   // 후반에 즉각 승부를 내는 카드
@@ -310,6 +328,8 @@ function cardScore(k, st) {                        // 지금 상황에서 이 �
 
 function aiBattle() {                              // 전투 중 AI 운영: 초반엔 아끼고, 상황 보고 카운터 소환, 후반엔 아낌없이
   if (S.phase !== 'battle') return;
+  if (S.event && S.event.type === 'alien') { alienBattle(); return; }
+  if (S.event && S.event.type === 'jackpot') { jackpotBattle(); return; }
   if (!(Math.random() < S.acc)) { if (Math.random() < .5 / incomeEvery()) aiBuyOne(); return; }   // 정석을 놓친 순간: 즉흥 소환
   const el = CFG.BATTLE - S.t;
   if (el > 57) return;                                                                         // 마지막 순간의 소환은 의미가 없어요
@@ -330,5 +350,57 @@ function aiBattle() {                              // 전투 중 AI 운영: 초�
     const q = pickSpot(2, k, 18, 40);
     spawn(2, k, q[0], q[1]);
     if (S.coin[1] < need - 2 && el < 40) break;                                                // 필요한 만큼만 쓰고 멈춤
+  }
+}
+
+/* ---- 새 특별 이벤트: 좀비 / 외계인 / 보석 잭팟 ---- */
+Object.assign(EVENT_NAMES, {
+  zombie: ['좀비 두목 크라울', '감염 박사 바이러스'],
+  alien: ['외계 사령관 제노', '비행접시 선장 오리온'],
+  jackpot: ['보석 요정 다이아', '반짝이 도적단 루비']
+});
+Object.assign(ZONE, {                              // 외계인 배치 구역 (블랙홀은 앞쪽 가운데, UFO는 중간, 광선총은 뒤쪽)
+  slime: { d: [.08, .40], x: [.05, .95] }, raygun: { d: [.50, .80], x: [.10, .90] },
+  ufo: { d: [.40, .65], x: [.15, .85] }, blackhole: { d: [.22, .38], x: [.30, .70] }
+});
+const ZOMBIE_DECKS = [                              // 좀비는 근접형 덱 (코인 합 30)
+  { name: '좀비 떼', cards: { knight: 14, assassin: 3, arma: 2, titan: 1 } },
+  { name: '좀비 대군', cards: { knight: 22, titan: 2 } },
+  { name: '좀비 돌격대', cards: { knight: 10, titan: 2, arma: 4 } }
+];
+const ALIEN_DECK = { name: '외계인 군단', cards: { slime: 10, raygun: 10, ufo: 3, blackhole: 2 } };      // 코인 합 35
+const JACKPOT_DECK = { name: '보석 잭팟', cards: { knight: 14, archer: 6, assassin: 2 } };                // 코인 합 30
+
+function hexHue(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+function zombieColor() {                           // 좀비 피부색 (내 색과 비슷하면 다른 칙칙한 색으로)
+  const c = COLORS.find(x => x.id === myColor);
+  if (c && c.hex) { const diff = Math.abs(((hexHue(c.hex) - hexHue(EVENT_COLORS.zombie) + 540) % 360) - 180); if (diff < 25) return EVENT_COLORS.zombieAlt; }
+  return EVENT_COLORS.zombie;
+}
+function aiIncome() { return (S.event && S.event.type === 'jackpot') ? JACKPOT.income : 1; }   // 보석 잭팟: 상대만 코인이 2배로 빨리 참
+
+function alienBattle() {                           // 외계인 군단: 싼 외계인을 계속 내고, 가끔 UFO·블랙홀을 설치
+  const el = CFG.BATTLE - S.t; if (el > 57) return;
+  for (let n = 0; n < 3; n++) {
+    const c = S.coin[1];
+    const k = (c >= 3 && el < 40 && Math.random() < .3) ? (Math.random() < .5 ? 'ufo' : 'blackhole') : c >= 1 ? (Math.random() < .5 ? 'slime' : 'raygun') : null;
+    if (!k) break;
+    S.coin[1] -= ALIEN_UNITS[k].cost;
+    const q = pickSpot(2, k, 18, 60); spawn(2, k, q[0], q[1]);
+  }
+}
+function jackpotBattle() {                         // 보석 잭팟: 싼 유닛을 끊임없이 계속 냄
+  const el = CFG.BATTLE - S.t; if (el > 58) return;
+  const cheap = Object.keys(CFG.UNITS).filter(k => S.aiPool.includes(k) && CFG.UNITS[k].cost <= 2);
+  for (let n = 0; n < 4 && S.coin[1] >= 1; n++) {
+    const opts = cheap.filter(k => CFG.UNITS[k].cost <= S.coin[1]); if (!opts.length) break;
+    const k = opts[Math.floor(Math.random() * opts.length)];
+    S.coin[1] -= CFG.UNITS[k].cost; const q = pickSpot(2, k, 18, 40); spawn(2, k, q[0], q[1]);
   }
 }

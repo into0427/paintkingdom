@@ -2,7 +2,7 @@
 // ===== progress.js =====
 // 통솔력 / 리그 / 전투 결과 처리 (결과 화면 2의 글 내용 포함).
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['progress.js'] = '2026.11.24-1';
+FV['progress.js'] = '2026.11.24-3';
 
 function leagueIdx(p) { let i = 0; LEAGUES.forEach((l, n) => { if (p >= l.min) i = n; }); return i; }
 
@@ -36,8 +36,11 @@ function showOutcome(a, b) {                       // 종료 화면에 통솔력
   }
   if (r.earned) h += `<br>🎁 팔레트 +${r.earned}`;
   evalMissions(missionCtx(a, b)).forEach(m => { h += `<br>✅ 미션 완료! ${m.txt} (+${MISSION_GEMS[m.lv - 1]}💎)`; });
-  if (S.event) {                                   // 특별 지휘관: 이기면 팔레트 보상
-    if (a > b) { SAVE.palettes += S.event.pal; h += `<br>⚡ 특별 지휘관을 쓰러뜨렸어요! 🎁 팔레트 +${S.event.pal}`; }
+  if (S.event) {                                   // 특별 지휘관 보상
+    if (S.event.type === 'jackpot') {              // 보석 잭팟: 승패와 상관없이 처치 수 × 보석
+      const g = S.event.kills * JACKPOT.gemsPerKill; SAVE.gems += g;
+      h += `<br>💎 보석 잭팟! 처치 ${S.event.kills} × ${JACKPOT.gemsPerKill} = ${g}💎`;
+    } else if (a > b) { SAVE.palettes += S.event.pal; h += `<br>⚡ 특별 지휘관을 쓰러뜨렸어요! 🎁 팔레트 +${S.event.pal}`; }
     else h += `<br>⚡ 특별 지휘관에게 졌어요… 다음엔 꼭!`;
   }
   persist();

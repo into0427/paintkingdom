@@ -2,7 +2,7 @@
 // ===== config.js =====
 // 숫자 설정 모음 — 캐릭터 능력치(CFG), 코인 속도, 리그, 팔레트 확률, 이벤트·AI 난이도 등. 밸런스 패치는 보통 이 파일만 바꾸면 돼요.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['config.js'] = '2026.11.24-1';
+FV['config.js'] = '2026.11.24-3';
 
 const CFG = {
   PREP: 60,            // 전투 전 준비 시간(초)
@@ -93,8 +93,21 @@ const EVENT_AUG_MULT = 1.6;                        // 증강 마스터: 평균 �
 
 const EVENT_HORDE_BUDGET = 40;                     // 컨셉 군단: AI 시작 코인
 
-const EVENT_PALETTES = { aug: 3, horde: 2 };       // 이기면 받는 팔레트 수
+const EVENT_PALETTES = { aug: 3, horde: 2, zombie: 3, alien: 3, jackpot: 0 };   // 이기면 받는 팔레트 수 (보석 잭팟은 팔레트 대신 보석)
 
-const EVENT_WEIGHTS = { aug: 1, horde: 1 };        // 종류별 등장 비율 (새 이벤트는 여기에 추가)
+const EVENT_WEIGHTS = { aug: 1, horde: 1, zombie: 1, alien: 1, jackpot: .5 };   // 종류별 등장 비율 (새 이벤트는 여기에 추가)
 
 const MISSION_GEMS = [10, 20, 40, 100];                 // 난이도(★ / ★★ / ★★★)별 보상 보석
+
+// ---------- 새 특별 이벤트 설정 ----------
+const ZOMBIE = { atk: 0.8, hp: 1.05, reviveHp: 0.5, maxGen: 1 };      // 좀비: 공격력 -20%, 체력 +5%, 부활할 때 체력 50%, maxGen 1 = 원래 좀비가 죽인 아군만 부활(부활한 좀비는 연쇄 부활 없음)
+const JACKPOT = { hp: 0.4, income: 2, gemsPerKill: 3 };              // 보석 잭팟: 적 체력 -60%, 상대 코인 2배 속도, 처치 1명당 보석 3개
+const EVENT_ALIEN_BUDGET = 35;                                         // 외계인 군단 AI 시작 코인
+const EVENT_COLORS = { zombie: '#6f8f95', zombieAlt: '#a3b86c', alien: '#8aff2b', jackpot: '#c9f6ff' };   // 이벤트 때 상대 색 (좀비는 내 색과 비슷하면 zombieAlt)
+const ALIEN = { ufoEvery: 6, ufoCap: 8, pullRange: 110, pull: 15 };    // UFO 생성 주기(초)와 UFO당 최대 외계인 수 / 블랙홀 끌어당기는 반경과 속도(슬로우는 20%)
+const ALIEN_UNITS = {                                                  // 외계인 이벤트 전용 유닛 (소환 카드가 아니에요)
+  slime:     { name: '슬라임 외계인', icon: '👾', cost: 1, hp: 130, atk: 50, spd: 7, rate: 1, range: 0, r: 11, trail: 6, ai: 'melee', alien: true },
+  raygun:    { name: '광선총 외계인', icon: '🛸', cost: 1, hp: 100, atk: 55, spd: 8, rate: 1.2, range: 100, r: 11, arrow: 5, pierce: true, ai: 'ranged', alien: true },
+  ufo:       { name: 'UFO', icon: '🛸', cost: 3, hp: 150, atk: 0, spd: 0, rate: 0, range: 0, r: 18, ai: 'ufo', alien: true },
+  blackhole: { name: '블랙홀', icon: '🕳️', cost: 3, hp: 150, atk: 0, spd: 0, rate: 0, range: 0, r: 16, ai: 'blackhole', alien: true }
+};

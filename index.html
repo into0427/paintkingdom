@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paint Kingdom</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud"><button class="hm" id="hMute">🔊</button><span id="phase"></span><span id="timer"></span><span id="coin"></span></div>
+  <canvas id="cv" width="360" height="480"></canvas>
+  <div id="panel">
+    <div id="units"></div>
+    <button id="go"></button>
+  </div>
+  <div id="over" hidden>
+    <h1 id="title"></h1>
+    <p id="result"></p>
+    <div id="pinfo"></div>
+    <button class="mid" id="opal" hidden></button>
+    <div class="obtn"><button id="again">🔁 다시 하기</button><button id="tohome">🏠 홈 화면</button></div>
+  </div>
+
+  <div id="res1" class="scr" hidden><canvas id="r1cv" width="360" height="770"></canvas></div>
+  <div id="loading" class="scr" hidden>
+    <canvas id="ldCv" width="360" height="770"></canvas>
+    <div class="lbot"><div id="ldTip"></div><div id="ldBarW"><i id="ldFill"></i></div><div id="ldPct">0%</div></div>
+  </div>
+
+  <div id="home" class="scr">
+    <canvas id="hcv" width="360" height="770"></canvas>
+    <button id="bSet">⚙️</button>
+    <div class="hui">
+      <div id="logo"><span class="crown">👑</span><b class="l1">Paint</b><b class="l2">Kingdom</b></div>
+      <div class="sub">페인트볼 군대로 아레나를 물들여라!</div>
+      <div class="who" id="who"></div>
+      <div id="stats"><div class="pill" id="sPow"></div><div class="pill" id="sGem"></div></div>
+      <div id="lbar"><i id="lfill"></i></div>
+      <div class="tiny" id="lmsg"></div>
+      <div class="hbtns">
+        <button class="big" id="bStart">▶ 게임 시작</button>
+        <button class="mid" id="bSel">🛡️ 캐릭터 선택</button>
+        <div class="hrow"><button class="mid" id="bPal">🎨 팔레트 <span id="palN"></span></button><button class="mid" id="bMis">📜 미션</button></div>
+        <div class="hrow"><button class="mid" id="bProf">👤 프로필</button><button class="mid" id="bTut">📖 튜토리얼</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="select" class="scr panel2" hidden>
+    <h2>🎨 캐릭터 선택</h2>
+    <div class="shead"><span id="scount"></span><span id="shint">출전시킬 캐릭터를 눌러서 고르세요</span></div>
+    <div id="sgrid"></div>
+    <button class="big" id="sdone">완료</button>
+  </div>
+
+  <div id="palette" class="scr panel2" hidden>
+    <h2>🎨 팔레트</h2>
+    <div class="plabel" id="palcnt"></div>
+    <div id="palbox"><canvas id="pcv" width="340" height="270"></canvas><div id="palres"></div></div>
+    <button class="big" id="palopen">열기!</button>
+    <button class="mid" id="palback">돌아가기</button>
+  </div>
+
+  <div id="augscr" class="scr panel2" hidden>
+    <h2 id="augtitle"></h2>
+    <div class="plabel" id="augsub"></div>
+    <div id="auglist"></div>
+    <div id="aughint"></div>
+    <button class="mid" id="augback">◀ 돌아가기</button>
+  </div>
+
+  <div id="missions" class="scr panel2" hidden>
+    <h2>📜 미션</h2>
+    <div class="plabel">완료하면 💎 보석을 받아요. 필요한 캐릭터는 캐릭터 선택에서 출전시켜야 해요.</div>
+    <div id="mlist"></div>
+    <button class="mid" id="mback">◀ 돌아가기</button>
+  </div>
+
+  <div id="settings" class="scr panel2" hidden>
+    <h2>⚙️ 설정</h2>
+    <div class="plabel">소리</div>
+    <button class="mid" id="sMusic"></button>
+    <div class="sl"><span>볼륨</span><input type="range" id="sVol" min="0" max="100"><b id="sVolN"></b></div>
+    <div class="plabel" id="sNote"></div>
+    <div class="plabel">저장 데이터 백업 (기기를 바꿀 때 써요)</div>
+    <textarea id="bk" rows="5" placeholder="'백업 코드 만들기'를 누르면 여기에 코드가 나와요. 다른 기기에서는 코드를 여기에 붙여넣고 '불러오기'를 누르세요"></textarea>
+    <div class="tnav"><button class="mid" id="bkOut">📤 백업 코드 만들기</button><button class="mid" id="bkIn">📥 불러오기</button></div>
+    <div id="bkHint"></div>
+    <div class="plabel" id="sVer"></div>
+    <button class="big" id="sdone2">완료</button>
+  </div>
+
+  <div id="profile" class="scr panel2" hidden>
+    <h2>👤 닉네임 · 색상</h2>
+    <div class="plabel">닉네임 (최대 10자)</div>
+    <input id="nick" maxlength="10" placeholder="닉네임을 입력하세요" autocomplete="off">
+    <div class="plabel">내 색상 (상대는 자동으로 보색이 돼요)</div>
+    <div id="cgrid"></div>
+    <div id="cprev"><span id="pm"></span><b>VS</b><span id="pf"></span></div>
+    <div id="phint"></div>
+    <button class="big" id="pdone">완료</button>
+  </div>
+
+  <div id="tutorial" class="scr panel2" hidden>
+    <h2 id="ttitle"></h2>
+    <div id="tbody"></div>
+    <div id="tdots"></div>
+    <div class="tnav"><button class="mid" id="tprev">◀ 이전</button><button class="mid" id="tnext">다음 ▶</button></div>
+    <button class="big" id="tclose">홈으로</button>
+  </div>
+</div>
+
+<script>
+// 오류가 나면 화면 맨 위에 빨간 안내 글이 떠요. (터치하면 닫혀요)
+window.FV = {};
+window.showErr = function (msg) {
+  var b = document.getElementById('errbox');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'errbox';
+    b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#b91c1c;color:#fff;font:13px/1.5 sans-serif;padding:8px 10px;white-space:pre-wrap;word-break:break-all;cursor:pointer';
+    b.onclick = function () { b.parentNode && b.parentNode.removeChild(b); };
+    (document.body || document.documentElement).appendChild(b);
+  }
+  if (b.textContent.indexOf(msg) < 0) b.textContent += (b.textContent ? '\n' : '') + msg;
+};
+window.addEventListener('error', function (e) {
+  if (e.target && e.target.tagName === 'SCRIPT') window.showErr('⚠ 파일을 불러오지 못했어요: ' + String(e.target.src || '').split('/').pop().split('?')[0]);
+  else window.showErr('⚠ 오류: ' + e.message + ' (' + String(e.filename || '').split('/').pop().split('?')[0] + ':' + e.lineno + ')');
+}, true);
+</script>
+<script>
+// 게임 파일들을 순서대로 불러와요. (매번 새로 받아서 업데이트가 바로 반영돼요)
+(function () {
+  var v = Date.now();
+  ["config.js", "battle.js", "augments.js", "ai.js", "progress.js", "palette.js", "missions.js", "draw.js", "profile.js", "screens.js", "animations.js", "audio.js", "main.js"].forEach(function (f) { document.write('<script src="' + f + '?v=' + v + '"><\/script>'); });
+})();
+</script>
+<script>
+// 모든 파일이 제대로 실행됐는지 확인해요.
+(function () {
+  var need = ["config.js", "battle.js", "augments.js", "ai.js", "progress.js", "palette.js", "missions.js", "draw.js", "profile.js", "screens.js", "animations.js", "audio.js", "main.js"];
+  var miss = need.filter(function (f) { return !window.FV[f]; });
+  if (miss.length) window.showErr('⚠ 아래 파일이 없거나 실행되지 않았어요. 저장소 맨 위(index.html과 같은 곳)에 올렸는지, 파일 이름이 정확한지 확인하세요:\n' + miss.join(', '));
+})();
+</script>
+</body>
+</html>

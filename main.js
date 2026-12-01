@@ -2,7 +2,7 @@
 // ===== main.js =====
 // 시작 준비 — 변수, 저장 불러오기, 버튼 연결, 게임 루프. (거의 안 바꿔요)
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['main.js'] = '2026.11.24-1';
+FV['main.js'] = '2026.11.24-2';
 
 /* ====================================================
    설정 (CONFIG) — 여기 숫자를 바꾸면 밸런스가 바뀝니다
@@ -153,6 +153,8 @@ $('nick').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 let SAVE = { power: 0, maxPower: 0, gems: 0, owned: BASE.slice(), tickets: {}, augs: {}, missions: [], palettes: 0, palGiven: 0, dry: 0 };
 
 try { Object.assign(SAVE, JSON.parse(localStorage.getItem('pk_save') || '{}')); } catch (e) {}
+['power', 'maxPower', 'gems', 'palettes', 'palGiven', 'dry', 'evGap'].forEach(k => { SAVE[k] = Number(SAVE[k]) || 0; });   // 숫자가 아닌 값이 들어 있어도 안전하게
+SAVE.maxPower = Math.max(SAVE.maxPower, SAVE.power);
 
 if (!Array.isArray(SAVE.owned)) SAVE.owned = [];
 
@@ -277,13 +279,17 @@ function fit() {
 addEventListener('resize', fit);
 
 function loop(ts) {
-  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; clock = ts / 1000; if (animColor) applyColors(); bgmTick(dt);
-  if (screen === 'game') { if (S.phase !== 'over') update(dt); draw(); ui(); }
-  else if (screen === 'home') drawHome();
-  else if (screen === 'palette') drawPal();
-  if (R1.on) drawRes1(dt);
-  if (LD.on) drawLoading(dt);
+  try {
+    const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; clock = ts / 1000; if (animColor) applyColors(); bgmTick(dt);
+    if (screen === 'game') { if (S.phase !== 'over') update(dt); draw(); ui(); }
+    else if (screen === 'home') drawHome();
+    else if (screen === 'palette') drawPal();
+    if (R1.on) drawRes1(dt);
+    if (LD.on) drawLoading(dt);
+  } catch (e) { if (window.showErr) window.showErr('⚠ 화면 오류: ' + e.message); }    // 오류가 나도 화면 갱신은 멈추지 않아요
   requestAnimationFrame(loop);
 }
 
-fit(); newGame(); show('home'); loadScreen(null, 1.4); requestAnimationFrame(loop);
+try { fit(); newGame(); show('home'); } catch (e) { if (window.showErr) window.showErr('⚠ 시작 오류: ' + e.message); }
+try { loadScreen(null, 1.4); } catch (e) { if (window.showErr) window.showErr('⚠ 로딩 화면 오류: ' + e.message); }
+requestAnimationFrame(loop);
