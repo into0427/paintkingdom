@@ -2,11 +2,11 @@
 // ===== battle.js =====
 // 전투 계산 — 소환, 피해, 캐릭터별 행동(기사·궁수·런처 등), 투사체, 게임 시작/종료.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['battle.js'] = '2026.12-mole';
+FV['battle.js'] = '2026.12-angel';
 
 function newGame(real) {
   S = { phase: 'prep', t: CFG.PREP, coin: [CFG.START_COIN, CFG.START_COIN],
-        units: [], shots: [], fx: [], zones: [], holes: [], pads: [], moles: [], dusts: [], misses: [], parts: [], shake: 0, timers: [], stats: { summoned: {}, prepTypes: {}, battleSummons: 0, deaths: {}, kills: {}, killsTotal: 0, prepLeft: 0 }, aiPool: unlockedPool(SAVE.maxPower), aiAugs: {}, owner: new Uint8Array(GW * GH), incomeT: 0, drag: null };
+        units: [], shots: [], fx: [], zones: [], holes: [], pads: [], moles: [], dusts: [], misses: [], blessZ: [], parts: [], shake: 0, timers: [], stats: { summoned: {}, prepTypes: {}, battleSummons: 0, deaths: {}, kills: {}, killsTotal: 0, prepLeft: 0 }, aiPool: unlockedPool(SAVE.maxPower), aiAugs: {}, owner: new Uint8Array(GW * GH), incomeT: 0, drag: null };
   S.event = real ? rollEvent() : null;               // 특별 지휘관 등장 여부 (진짜 게임을 시작할 때만 판정)
   S.cmd = pickCommander(); S.acc = aiAcc(S.cmd); FOE_NAME = S.cmd.name; aiPrep();   // AI 지휘관이 덱을 정하고 배치
   $('over').hidden = true;
@@ -81,7 +81,7 @@ function stepFx(dt) {                                  // 방울/흔들림/끌�
   if (S.parts.length) S.parts = S.parts.filter(p => p.life > 0);
   if (FX.level) {
     for (const s of S.shots) {                         // 발사체 꼬리
-      const c = s.k === 'orb' ? '#c084fc' : s.k === 'seed' ? '#f9a8d4' : (s.k === 'parrow' && s.beam) ? '#67e8f9' : (s.k === 'arrow' || s.k === 'parrow') ? '#cbd5e1' : HEX[s.team];
+      const c = s.k === 'wand' ? '#fde68a' : s.k === 'orb' ? '#c084fc' : s.k === 'seed' ? '#f9a8d4' : (s.k === 'parrow' && s.beam) ? '#67e8f9' : (s.k === 'arrow' || s.k === 'parrow') ? '#cbd5e1' : HEX[s.team];
       if (Math.random() < (FX.level >= 2 ? .7 : .35)) S.parts.push({ x: s.x, y: s.y - (s.z || 0), vx: (Math.random() - .5) * 20, vy: (Math.random() - .5) * 20, r: s.k === 'ball' || s.k === undefined ? 2.6 : 1.6, c, life: .3, max: .3, g: 0 });
     }
     if (FX.level >= 2) for (const z of S.zones) if (Math.random() < dt * 10) {   // 저주 장판: 보랏빛 연기가 피어올라요
@@ -164,6 +164,10 @@ function calcDmg(e, dmg, ranged, cont) {           // 받는 피해 보정 (원�
 function hurt(e, dmg, ranged, src, noRef) {        // 무적이면 무시, 쉴드가 있으면 쉴드만 깎임(남는 피해는 버려짐)
   if (e.inv > 0) return;
   if (ranged && src && src.dustT > 0 && Math.random() < (src.dustMiss || 0)) { S.misses.push({ x: e.x, y: e.y - e.d.r - 6, t: .7 }); return; }   // 두더지 흙먼지 안에서 쏜 원거리 공격은 빗나가요
+  if (src && src.blessT > 0 && src.blessE) {        // 천사의 가호: 같은 공격은 한 번으로 세고, 정해진 횟수마다 보너스 피해
+    if (src.blessAt !== S.t) { src.blessAt = S.t; src.blessN = (src.blessN || 0) + 1; src.blessCrit = src.blessN >= src.blessE; if (src.blessCrit) src.blessN = 0; }
+    if (src.blessCrit) { dmg *= 1 + src.blessB; S.fx.push({ x: e.x, y: e.y - e.d.r, t: 0, team: src.team, r: 11, spark: true }); }
+  }
   dmg = calcDmg(e, dmg, ranged);
   e.hit = .12;
   if (src) e.lastHit = src;
@@ -177,7 +181,7 @@ function hurt(e, dmg, ranged, src, noRef) {        // 무적이면 무시, 쉴�
 }
 
 function think(u, dt) {
-  u.cd -= dt * (u.cursed ? CFG.CURSE_ATK : 1) * (u.atkMul || 1); if (u.hit > 0) u.hit -= dt; if (u.inv > 0) u.inv -= dt; if (u.slowT > 0) u.slowT -= dt;
+  u.cd -= dt * (u.cursed ? CFG.CURSE_ATK : 1) * (u.atkMul || 1) * (u.blessT > 0 ? u.blessS : 1); if (u.hit > 0) u.hit -= dt; if (u.inv > 0) u.inv -= dt; if (u.slowT > 0) u.slowT -= dt;
   if (u.stun > 0) { u.stun -= dt; u.spray = false; return; }      // 경직 중에는 아무것도 못 함
   const D = u.d;
   if (D.tp && !u.tpDone) teleport(u);
@@ -186,6 +190,7 @@ function think(u, dt) {
   if (D.ai === 'wander') return wander(u, dt);
   if (D.ai === 'flame') return flame(u, dt, e, d);
   if (D.ai === 'witch' || D.ai === 'mage') return cast(u, dt, e, d);
+  if (D.ai === 'angel') return angel(u, dt, e, d);
   if (D.ai === 'castle') return castle(u, dt, e, d);
   if (D.ai === 'ufo') return ufo(u, dt);
   if (D.ai === 'ship') return ship(u, dt);
@@ -344,7 +349,7 @@ function flame(u, dt, e, d) {                      // 소방관: 부채꼴 분�
     if (t.team === u.team || t.hp <= 0 || t.inv > 0) continue;
     const dx = t.x - u.x, dy = t.y - u.y, dd = Math.hypot(dx, dy) || 1;
     if (dd - t.d.r > D.range) continue;
-    if (angDiff(Math.atan2(dy, dx), u.face) <= HALF + Math.atan2(t.d.r, dd)) { const v = calcDmg(t, D.atk * dt * (u.cursed ? CFG.CURSE_ATK : 1), true, true); t.lastHit = u; if (t.shield > 0) t.shield -= v; else t.hp -= v; }
+    if (angDiff(Math.atan2(dy, dx), u.face) <= HALF + Math.atan2(t.d.r, dd)) { const v = calcDmg(t, D.atk * dt * (u.cursed ? CFG.CURSE_ATK : 1) * blessFlame(u), true, true); t.lastHit = u; if (t.shield > 0) t.shield -= v; else t.hp -= v; }
   }
   u.acc += D.dots * dt * (u.cursed ? CFG.CURSE_ATK : 1);                            // 부채꼴 안에 도트로 페인트 흩뿌리기
   while (u.acc >= 1) {
@@ -401,6 +406,11 @@ function stepShots(dt) {
         if (Math.hypot(e.x - s.x, e.y - s.y) <= e.d.r + 3) { s.hit.push(e); hurt(e, s.dmg, true, s.src); if (s.beam) S.fx.push({ x: e.x, y: e.y, t: 0, team: s.team, r: 9, spark: true }); }
       }
       if (s.left <= 0 || s.x < -20 || s.x > W + 20 || s.y < -20 || s.y > H + 20) s.dead = true;
+    } else if (s.k === 'wand') {                   // 엔젤의 빛구슬: 단일 대상
+      if (s.tgt.hp > 0) { s.tx = s.tgt.x; s.ty = s.tgt.y; }
+      const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy) || 1, st = 200 * dt;
+      if (d <= st + s.tgt.d.r * .6) { if (s.tgt.hp > 0) hurt(s.tgt, s.dmg, true, s.src); paint(s.tx, s.ty, 3, s.team); s.dead = true; }
+      else { s.x += dx / d * st; s.y += dy / d * st; }
     } else if (s.k === 'arrow') {
       if (s.tgt.hp > 0) { s.tx = s.tgt.x; s.ty = s.tgt.y; }
       const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), st = 220 * dt;
@@ -441,7 +451,7 @@ function update(dt) {
     // (AI 지원군은 아래 aiBattle이 판단해요)
   }
   S.aiT = (S.aiT || 0) - dt; if (S.aiT <= 0) { S.aiT = .8; aiBattle(); }       // AI 지휘관이 0.8초마다 상황을 보고 판단
-  stepHoles(dt); stepPads(dt); stepMoles(dt);
+  stepHoles(dt); stepPads(dt); stepMoles(dt); stepBless(dt);
   S.zones.forEach(z => z.t -= dt);                 // 저주 장판: 시간 지나면 사라지고, 안에 있는 적은 저주 상태
   S.zones = S.zones.filter(z => z.t > 0);
   for (const u of S.units) {
@@ -691,4 +701,50 @@ function stepMoles(dt) {
   }
   if (S.moles) S.moles = S.moles.filter(m => !m.gone);
   S.misses = (S.misses || []).filter(x => (x.t -= dt) > 0);
+}
+
+/* ---------- 엔젤 ---------- */
+function blessFlame(u) { return u.blessT > 0 ? u.blessS * (1 + u.blessB / u.blessE) : 1; }   // 소방관(지속 피해): 공속 보너스와 보너스 피해를 합친 만큼 화력 증가
+
+function angel(u, dt, e, d) {                       // 엔젤: 궁수처럼 쏘면서, 주기적으로 아군이 모인 곳에 가호 장판을 펼침
+  const D = u.d, A = n => (u.au || []).includes(n);
+  u.bCd = (u.bCd == null ? 1 : u.bCd) - dt;         // 첫 가호는 1초 뒤
+  if (u.bCd <= 0) u.bCd = castBless(u, A) ? D.bcool * (A(2) ? .7 : 1) : .5;
+  if (e && d <= D.range) {
+    if (u.cd <= 0) { S.shots.push({ k: 'wand', team: u.team, x: u.x, y: u.y, tgt: e, tx: e.x, ty: e.y, dmg: D.atk, a: 0, d: D, src: u }); u.cd = D.rate; }
+  } else if (e) moveTo(u, e.x, e.y, dt);
+  else forward(u, dt);
+  if (D.trail) paint(u.x, u.y, D.trail, u.team);
+}
+
+function castBless(u, A) {                          // 근처에서 아군이 가장 많이 모인 곳에 장판 (아군 2명 이상일 때만)
+  const D = u.d, R = D.br * (A(1) ? 1.25 : 1);
+  const ally = b => b.team === u.team && b.hp > 0 && b.type !== 'egg';
+  let best = null, bn = 0;
+  for (const a of S.units) {
+    if (!ally(a) || Math.hypot(a.x - u.x, a.y - u.y) > 140) continue;
+    let n = 0; for (const b of S.units) if (ally(b) && Math.hypot(b.x - a.x, b.y - a.y) <= R) n++;
+    if (n > bn) { bn = n; best = a; }
+  }
+  if (!best || bn < 2) return false;
+  S.blessZ.push({ x: best.x, y: best.y, r: R, t: D.bzone, max: D.bzone, team: u.team, spd: D.bspd, bonus: D.bonus * (A(3) ? 1.5 : 1), every: A(5) ? 2 : D.every, heal: A(4) ? D.bheal : 0 });
+  S.fx.push({ x: best.x, y: best.y, t: 0, team: u.team, r: R * .7, life: .6, shock: true });
+  burst(best.x, best.y, ['#fde047', '#ffffff', '#fef3c7'], 14, 90, 2.6, .8, 60);
+  return true;
+}
+
+function stepBless(dt) {                            // 가호 장판 안의 아군에게 효과 부여 (겹쳐도 중첩 안 됨)
+  S.blessZ = S.blessZ.filter(z => (z.t -= dt) > 0);
+  for (const u of S.units) {
+    if (u.blessT > 0) u.blessT -= dt;
+    for (const z of S.blessZ) {
+      if (z.team !== u.team || u.type === 'egg' || u.hp <= 0 || Math.hypot(u.x - z.x, u.y - z.y) > z.r + u.d.r * .5) continue;
+      u.blessT = .3; u.blessS = z.spd; u.blessB = z.bonus; u.blessE = z.every;
+      if (z.heal) u.hp = Math.min(u.max, u.hp + u.max * z.heal * dt);
+    }
+  }
+  if (FX.level) for (const z of S.blessZ) if (Math.random() < dt * 12) {
+    const a = Math.random() * TAU, r = z.r * Math.sqrt(Math.random());
+    S.parts.push({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, vx: 0, vy: -26, r: 2.2, c: Math.random() < .5 ? '#fde047' : '#ffffff', life: .9, max: .9, g: -10 });
+  }
 }

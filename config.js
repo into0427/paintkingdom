@@ -22,7 +22,7 @@ const CFG = {
     archer:   { name: '궁수',       icon: '🏹', cost: 2, hp: 80,  atk: 70,  spd: 8,  rate: 1.2, range: 100, r: 11, arrow: 5, ai: 'ranged' },
     launcher: { name: '페인트런처', icon: '🪨', cost: 4, hp: 200, atk: 100, spd: 0,  rate: 3,   range: 250, r: 14, boom: 15, ai: 'artillery' },
     // 런치킨: 공격 없이 랜덤하게 뛰어다니며 칠함
-    chicken:  { name: '런치킨',     icon: '🐔', cost: 3, hp: 70,  atk: 0,   spd: 15, rate: 0,   range: 0,   r: 9,  trail: 7, ai: 'wander' },
+    chicken:  { name: '런치킨',     icon: '🐔', cost: 2, hp: 70,  atk: 0,   spd: 15, rate: 0,   range: 0,   r: 9,  trail: 7, ai: 'wander' },
     // 타이탄: 거대한 탱커 (trail = 지나간 길에 칠하는 굵기)
     titan:    { name: '타이탄',     icon: '🪓', cost: 4, hp: 500, atk: 200, spd: 7,  rate: 2.2, range: 0,   r: 20, trail: 6, ai: 'melee' },
     // 소방관: atk = 초당 피해, cone = 부채꼴 각도(도), turn = 방향 전환 시간(초), dots = 초당 칠하는 점 개수, dot = 점 크기
@@ -44,7 +44,7 @@ const CFG = {
     // 해적킹: dr = 갑옷(한 번 맞을 때마다 줄어드는 피해), range = 갈고리 사거리, cone = 부채꼴 각도, pullEvery = 몇 번째 공격마다 끌어올지, pullRange = 끌어오는 범위
     pirateking: { name: '해적킹',   icon: '⚓', cost: 5, hp: 500, atk: 80, spd: 8,  rate: 1, range: 45, r: 16, trail: 6, dr: 15, cone: 100, pullEvery: 3, pullRange: 90, ai: 'pking' },
     // 두더지: 체력 없는 환경 오브젝트 — 땅속에 숨어 있다가 적이 밟으면 튀어올라요 (trig 감지, delay 지연, burst 피해 반경, paintR 칠 반경, dust 먼지 시간/반경, slow 이속 배율, miss 원거리 빗나감 확률, crawl 5증강 이동 시간)
-    mole: { name: '두더지', icon: '🕳️', cost: 3, hp: 1, atk: 100, spd: 0, rate: 0, range: 0, r: 12, trail: 0, nobar: true, ai: 'mole', trig: 16, delay: 0.3, burst: 30, paintR: 45, dust: 4, dustR: 60, slow: 0.6, miss: 0.7, crawl: 1.3 }
+    mole: { name: '두더지', icon: '🕳️', cost: 3, hp: 1, atk: 110, spd: 0, rate: 0, range: 0, r: 12, trail: 0, nobar: true, ai: 'mole', trig: 16, delay: 0.3, burst: 30, paintR: 45, dust: 4, dustR: 60, slow: 0.6, miss: 0.7, crawl: 1.3 }
   }
 };
 

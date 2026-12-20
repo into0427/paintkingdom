@@ -2,7 +2,7 @@
 // ===== draw.js =====
 // 게임 화면 그리기 — 캐릭터 그림, 페인트 칠, 금속 광택, 이펙트.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['draw.js'] = '2026.12-mole';
+FV['draw.js'] = '2026.12-angel';
 
 function renderPaint() {
   const d = img.data, o = S.owner, sh = SHINE.on, sw0 = (clock * 38) % (GW + GH * .6 + 60) - 30, tk = Math.floor(clock * 7) * 40503, jp = !!(S && S.event && S.event.type === 'jackpot' && screen === 'game');
@@ -197,6 +197,7 @@ function drawUnit(u) {
   else if (u.type === 'fire') drawFire(u, c);
   else if (u.type === 'assassin') drawAssassin(u, c);
   else if (u.type === 'witch') drawWitch(u, c);
+  else if (u.type === 'angel') drawAngel(u, c);
   else if (u.type === 'mage') drawMage(u, c);
   else if (u.type === 'castle') drawCastle(u, c);
   else if (u.type === 'arma') drawArma(u, c);
@@ -292,6 +293,7 @@ function draw() {
   }
   for (const h of S.holes || []) drawHole(h);       // 블랙홀 (환경 오브젝트)
   drawMoles();                                      // 두더지·흙먼지
+  drawBless();                                      // 엔젤의 가호 장판
   for (const u of list) drawUnit(u);
 
   for (const s of S.shots) {
@@ -299,6 +301,10 @@ function draw() {
       ctx.fillStyle = '#a855f7'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(s.x, s.y, 6, 0, TAU); ctx.fill(); ctx.stroke();
       ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.arc(s.x - 2, s.y - 2, 1.8, 0, TAU); ctx.fill();
+    } else if (s.k === 'wand') {                      // 엔젤의 빛구슬
+      ctx.fillStyle = 'rgba(253,224,71,.35)'; ctx.beginPath(); ctx.arc(s.x, s.y, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s.x - 1, s.y - 1, 1.6, 0, TAU); ctx.fill();
     } else if (s.k === 'seed') {
       ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(s.x, s.y, 5, 2.5, 0, 0, TAU); ctx.fill();
       ctx.fillStyle = '#f472b6'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 2;
@@ -613,5 +619,33 @@ function drawMoles() {
   ctx.globalAlpha = 1;
   ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#6b7280';
   for (const x of S.misses || []) { ctx.globalAlpha = Math.min(1, x.t / 0.4); ctx.fillText('빗나감', x.x, x.y - (0.7 - x.t) * 14); }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- 엔젤 ---------- */
+function drawAngel(u, c) {
+  const x = u.x, y = u.y - 2 + Math.sin(clock * 4 + u.seed) * 1.8, r = u.d.r, fl = Math.sin(clock * 9 + u.seed) * .18;
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.5;               // 날개
+  for (const sg of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sg * (r + 5), y - 3, 8, 4.5, sg * (-.8 + fl), 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.strokeStyle = '#d6a24a'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';                // 지팡이
+  ctx.beginPath(); ctx.moveTo(x + r + 1, y + r - 2); ctx.lineTo(x + r + 9, y - r - 1); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#ca8a04'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x + r + 9, y - r - 2, 4, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 2; ctx.fillStyle = c;                      // 몸
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(x - r * .35, y - r * .1, r * .25, r * .16, -.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#111'; [-3.5, 3.5].forEach(o => { ctx.beginPath(); ctx.arc(x + o, y + 2, 1.7, 0, TAU); ctx.fill(); });
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(x, y - r - 4, 7, 2.6, 0, 0, TAU); ctx.stroke();   // 광륜
+}
+
+function drawBless() {                              // 천사의 가호 장판: 은은한 금빛 원 + 돌아가는 빛줄기
+  for (const z of S.blessZ || []) {
+    const k = Math.min(1, z.t / .5, (z.max - z.t) / .25 + .2);
+    ctx.globalAlpha = .2 * k; ctx.fillStyle = '#fde68a'; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.fill();
+    ctx.globalAlpha = .8 * k; ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(z.x, z.y, z.r * .82, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) { const a = clock * .8 + i * TAU / 8; ctx.beginPath(); ctx.moveTo(z.x + Math.cos(a) * z.r * .35, z.y + Math.sin(a) * z.r * .35); ctx.lineTo(z.x + Math.cos(a) * z.r * .72, z.y + Math.sin(a) * z.r * .72); ctx.stroke(); }
+    ctx.lineCap = 'butt';
+  }
   ctx.globalAlpha = 1;
 }

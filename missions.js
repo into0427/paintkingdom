@@ -2,9 +2,9 @@
 // ===== missions.js =====
 // 미션 — 미션 목록과 판정, 미션 화면.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['missions.js'] = '2026.12-ocean';
+FV['missions.js'] = '2026.12-angel';
 
-const RANGED = ['archer', 'launcher', 'witch', 'mage', 'flower'], MELEE = ['knight', 'titan', 'assassin', 'arma', 'pirateking'];
+const RANGED = ['archer', 'launcher', 'witch', 'mage', 'flower', 'fire', 'angel'], MELEE = ['knight', 'titan', 'assassin', 'arma', 'pirateking'];
 
 const only = (c, list) => { const ks = Object.keys(c.st.summoned); return ks.length > 0 && ks.every(k => list.includes(k)); };
 
@@ -43,7 +43,7 @@ const MISSIONS = [
   { id: 'streak5', lv: 3, type: 'streak', target: 5, txt: '5연승 하기' },
   { id: 'wipe', lv: 4, txt: '게임이 끝났을 때 적이 한 명도 남지 않게 하기', ok: c => c.enemyAlive === 0 && c.st.killsTotal >= 3 },
   { id: 'noLoss', lv: 4, txt: '내 캐릭터를 하나도 잃지 않고 승리하기', ok: c => c.win && total(c.st.deaths) === 0 && total(c.st.summoned) >= 5 },
-  { id: 'rangedOnly', lv: 3, txt: '원거리 캐릭터(궁수·페인트런처·마녀·마법사·꽃순이)만 써서 승리하기', need: o => RANGED.filter(k => o.includes(k)).length >= 2, ok: c => c.win && only(c, RANGED) },
+  { id: 'rangedOnly', lv: 3, txt: '원거리 캐릭터(궁수·페인트런처·마녀·마법사·꽃순이·소방관·엔젤)만 써서 승리하기', need: o => RANGED.filter(k => o.includes(k)).length >= 2, ok: c => c.win && only(c, RANGED) },
   { id: 'meleeOnly', lv: 3, txt: '근접 캐릭터(기사·타이탄·암살자·아르마딜로)만 써서 승리하기', need: o => MELEE.filter(k => o.includes(k)).length >= 2, ok: c => c.win && only(c, MELEE) },
   { id: 'crush', lv: 4, txt: '점유율 차이 50% 이상으로 압승하기', ok: c => c.win && c.d >= .5 },
   { id: 'mix6', lv: 3, txt: '한 판에 서로 다른 캐릭터 6종 이상 소환하기', need: o => o.length >= 6, ok: c => Object.keys(c.st.summoned).length >= 6 },
