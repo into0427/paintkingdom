@@ -2,9 +2,9 @@
 // ===== missions.js =====
 // 미션 — 미션 목록과 판정, 미션 화면.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['missions.js'] = '2026.11.24-1';
+FV['missions.js'] = '2026.12-ocean';
 
-const RANGED = ['archer', 'launcher', 'witch', 'mage', 'flower'], MELEE = ['knight', 'titan', 'assassin', 'arma'];
+const RANGED = ['archer', 'launcher', 'witch', 'mage', 'flower'], MELEE = ['knight', 'titan', 'assassin', 'arma', 'pirateking'];
 
 const only = (c, list) => { const ks = Object.keys(c.st.summoned); return ks.length > 0 && ks.every(k => list.includes(k)); };
 

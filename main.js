@@ -2,7 +2,7 @@
 // ===== main.js =====
 // 시작 준비 — 변수, 저장 불러오기, 버튼 연결, 게임 루프. (거의 안 바꿔요)
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['main.js'] = '2026.11.24-2';
+FV['main.js'] = '2026.12-mole';
 
 /* ====================================================
    설정 (CONFIG) — 여기 숫자를 바꾸면 밸런스가 바뀝니다
@@ -61,7 +61,7 @@ $('tohome').onclick = () => loadScreen(() => show('home'), 1.1);
 cv.addEventListener('pointerdown', e => {          // 준비 시간에만 아군을 드래그해서 배치
   if (S.phase !== 'prep') return;
   const [x, y] = pos(e); let best = null, bd = 1e9;
-  for (const u of S.units) {
+  for (const u of S.units.concat(S.moles || [])) {
     if (u.team !== 1) continue;
     const d = Math.hypot(u.x - x, u.y - y);
     if (d < u.d.r + 8 && d < bd) { bd = d; best = u; }

@@ -2,9 +2,10 @@
 // ===== augments.js =====
 // 증강 — 증강 설명표(AUG), 증강 효과 적용, 증강 화면.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['augments.js'] = '2026.11.24-3';
+FV['augments.js'] = '2026.12-mole';
 
 const AUG = {                                      // [이름, 설명] — 효과는 아래 applyAug / augTick 등에서 구현
+  mole: [['넓은 구덩이', '피해·칠하기 반경 +25%'], ['날카로운 발톱', '피해 +30%'], ['짙은 흙먼지', '흙먼지가 1.5배 오래 남아요 (4초→6초)'], ['예민한 코', '감지 범위 +50%, 밟은 뒤 터지기까지 0.3초→0.1초'], ['땅 파는 두더지', '터진 뒤 랜덤 위치로 기어가 다시 땅속에 숨어요 (2회용). 적 한가운데로는 가지 않아요']],
   knight: [['든든한 탱커', '체력 +10%'], ['집단지성', '반경 70 안에 아군 기사가 있으면 체력을 초당 2%씩 회복 (오버힐 없음)'], ['멋있는 전사', '체력이 50% 미만이면 이동속도 +30%, 공격속도 1.5배'], ['쉴드 장착', '원거리 공격으로 받는 피해 25% 감소'], ['용맹함', '체력과 공격력 +25%']],
   archer: [['백스텝', '공격할 때마다 조금씩 물러나요'], ['긴 사정거리', '사거리 +12%'], ['다재다능', '지나간 길도 칠해요 (굵기는 기사의 절반)'], ['더블킬', '화살이 적을 관통해요'], ['파워샷', '세 번째 공격마다 피해 +40%']],
   titan: [['광전사', '공격속도 1.15배'], ['튼튼함', '체력 +10%'], ['흡혈', '적을 처치할 때마다 최대 체력의 5% 회복'], ['아군 보호', '전투 시작 때 후방 반경 100 안의 아군 최대 4명(타이탄 제외)에게 1회 방어 쉴드'], ['자폭', '처치되면 반경 120 안의 적에게 50 피해, 주변에 페인트를 흩뿌려요']],
@@ -16,7 +17,9 @@ const AUG = {                                      // [이름, 설명] — 효�
   mage: [['마력 응축', '공격 간격 -8%'], ['롱 스태프', '사거리 +10%'], ['오래가는 감전', '경직 시간 0.5초→0.7초'], ['마법 방패', '피해를 50까지 막아주는 방어막'], ['체인 라이트닝', '번개가 반경 50 안의 다른 적 1명에게 튕겨요 (피해 30%)']],
   castle: [['튼튼한 성벽', '체력 +10%'], ['넓은 경계', '감지 반경 +15%'], ['단련된 기사', '소환하는 기사의 체력 +20%'], ['보급', '소환 주기 -10%'], ['근위 기사', '소환하는 기사의 공격력 +25%, 이동속도 +10% (금빛 투구와 붉은 깃털로 구분돼요)']],
   arma: [['두꺼운 껍질', '쉴드 100→120'], ['가시', '받은 피해의 10%를 공격한 적에게 돌려줘요'], ['짧은 휴식', '구르기 쿨타임 2초→1.5초'], ['재충전', '구르기를 멈출 때마다 쉴드 50 회복'], ['강철 구슬', '구르기 피해 +40%']],
-  flower: [['튼튼한 줄기', '체력 +10%'], ['활짝 핀 꽃', '꽃 반경 +15%'], ['달콤한 향기', '회복량 20%→25%'], ['끈적한 꿀', '꽃에 맞은 적 이동속도 -20% (2초)'], ['만개', '0.6초 뒤 꽃이 한 번 더 활짝! (효과 50%)']]
+  flower: [['튼튼한 줄기', '체력 +10%'], ['활짝 핀 꽃', '꽃 반경 +15%'], ['달콤한 향기', '회복량 20%→25%'], ['끈적한 꿀', '꽃에 맞은 적 이동속도 -20% (2초)'], ['만개', '0.6초 뒤 꽃이 한 번 더 활짝! (효과 50%)']],
+  pirateship: [['쇄빙 돌격', '돌진하며 닿은 적을 조금씩 밀어내요 (타이탄은 절반)'], ['두툼한 선체', '체력 +20%'], ['노련한 해적', '상륙하는 해적의 체력·공격력 +30%'], ['상륙 작전', '상륙하는 해적이 2마리에서 3마리로'], ['해적 깃발', '지나간 길 위의 아군 이동속도 +20% (3초 동안)']],
+  pirateking: [['날 선 갈고리', '공격 피해 +15%'], ['두툼한 갑옷', '체력 +10%, 갑옷 +3'], ['갈고리 던지기 강화', '끌어오기 공격의 피해 +60%'], ['선장의 부름', '처치되면 그 자리에 해적 1마리 소환'], ['해적왕의 위엄', '끌어오기 범위 +25%, 끌려온 적 0.5초 경직']]
 };
 
 const augsOf = k => SAVE.augs[k] || [];
@@ -68,6 +71,8 @@ function applyAug(u, listIn) {                             // 소환될 때 해�
     case 'castle': D.hp = Math.round(D.hp * f(A(1) && .1)); if (A(2)) D.range *= 1.15; if (A(4)) D.rate *= .9; break;
     case 'arma': if (A(1)) D.shield = 120; if (A(2)) u.thorn = .1; if (A(3)) D.cool = 1.5; if (A(5)) D.atk *= 1.4; break;
     case 'flower': D.hp = Math.round(D.hp * f(A(1) && .1)); if (A(2)) D.splash *= 1.15; if (A(3)) D.heal = .25; break;
+    case 'pirateship': D.hp = Math.round(D.hp * f(A(2) && .2)); break;
+    case 'pirateking': if (A(1)) D.atk *= 1.15; D.hp = Math.round(D.hp * f(A(2) && .1)); if (A(2)) D.dr += 3; break;
   }
   u.hp = u.max = D.hp; u.shield = u.shMax = D.shield || 0;
 }
@@ -100,7 +105,8 @@ function fireArrow(u, e) {                         // 궁수 공격 (파워샷, 
   const dmg = D.atk * (au.includes(5) && u.shots % 3 === 0 ? 1.4 : 1);
   if (au.includes(4) || D.pierce) {
     const dx = e.x - u.x, dy = e.y - u.y, d = Math.hypot(dx, dy) || 1;
-    S.shots.push({ k: 'parrow', team: u.team, x: u.x, y: u.y, vx: dx / d, vy: dy / d, a: Math.atan2(dy, dx), left: D.range + 30, hit: [], dmg, d: D, src: u });
+    S.shots.push({ k: 'parrow', team: u.team, x: u.x, y: u.y, vx: dx / d, vy: dy / d, a: Math.atan2(dy, dx), left: D.range + 30, hit: [], dmg, d: D, src: u, beam: !!D.beam, sp: D.beam ? 320 : 220 });
+    if (D.beam) S.fx.push({ x: u.x + dx / d * 12, y: u.y + dy / d * 12, t: 0, team: u.team, r: 8, spark: true });   // 총구 섬광
   } else S.shots.push({ k: 'arrow', team: u.team, x: u.x, y: u.y, tgt: e, tx: e.x, ty: e.y, dmg, a: 0, d: D, src: u });
   if (au.includes(1)) { u.backT = .2; u.backTgt = e; }
 }
@@ -124,12 +130,14 @@ function boomAt(x, y, team, D, dmg, src, mul) {    // 페인트런처 폭발
   paint(x, y, D.boom, team);
   for (const e of S.units) if (e.team !== team && e.hp > 0 && Math.hypot(e.x - x, e.y - y) <= D.boom + e.d.r) hurt(e, dmg * mul, true, src);
   S.fx.push({ x, y, t: 0, team, r: D.boom });
+  S.fx.push({ x, y, t: 0, team, r: D.boom * .9, life: .45, shock: true });
+  burst(x, y, [HEX[team], HEX[team], '#ffffff'], 20, 240, 3.8, .8); addShake(.2);
 }
 
 function bloomAt(x, y, team, D, mul, src, slow, blossom) {   // 꽃순이 꽃 이펙트 (적 피해, 아군 회복, 만개)
   for (const e of S.units) {
     if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > D.splash + e.d.r) continue;
-    if (e.team === team) e.hp = Math.min(e.max, e.hp + e.max * D.heal * mul);
+    if (e.team === team) { e.hp = Math.min(e.max, e.hp + e.max * D.heal * mul); burst(e.x, e.y, ['#86efac', '#bbf7d0'], 3, 30, 2.2, .7, 70); }
     else { hurt(e, D.atk * mul, true, src); if (slow && !e.slowImm && !(e.inv > 0)) e.slowT = 2; }
   }
   if (blossom) {

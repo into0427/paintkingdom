@@ -2,7 +2,7 @@
 // ===== config.js =====
 // 숫자 설정 모음 — 캐릭터 능력치(CFG), 코인 속도, 리그, 팔레트 확률, 이벤트·AI 난이도 등. 밸런스 패치는 보통 이 파일만 바꾸면 돼요.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['config.js'] = '2026.11.24-3';
+FV['config.js'] = '2026.12-mole';
 
 const CFG = {
   PREP: 60,            // 전투 전 준비 시간(초)
@@ -36,9 +36,15 @@ const CFG = {
     // 캐슬: 건물. 반경(range) 안에 적이 있으면 rate초마다 summon 캐릭터를 자기 위치에 소환
     castle:   { name: '캐슬',       icon: '🏰', cost: 5, hp: 200, atk: 0,   spd: 0,  rate: 1.5,   range: 120, r: 18, summon: 'knight', ai: 'castle' },
     // 아르마딜로: shield = 쉴드 체력, meet = 구르기 시작 거리, rollSpd = 구르는 속도, chain = 연쇄 반경, cool = 구르기 후 쿨타임(초)
-    arma:     { name: '아르마딜로', icon: '🌀', cost: 3, hp: 100, shield: 100, atk: 50, spd: 8, rate: 0, range: 0, r: 11, trail: 5, meet: 30, rollSpd: 20, chain: 75, cool: 2, ai: 'arma' },
+    arma:     { name: '아르마딜로', icon: '🌀', cost: 3, hp: 100, shield: 100, atk: 80, spd: 8, rate: 0, range: 0, r: 11, trail: 5, meet: 30, rollSpd: 22, chain: 75, cool: 2, ai: 'arma' },
     // 꽃순이: splash = 꽃 이펙트 반경, heal = 아군 회복 비율, dots = 걸을 때 초당 흩뿌리는 점 개수, scatter = 흩뿌리는 범위, dot = 점 크기
-    flower:   { name: '꽃순이',     icon: '🌸', cost: 4, hp: 120, atk: 40,  spd: 9,  rate: 1.8, range: 70,  r: 11, splash: 35, heal: 0.2, dots: 30, scatter: 12, dot: 3, ai: 'flower' }
+    flower:   { name: '꽃순이',     icon: '🌸', cost: 4, hp: 120, atk: 40,  spd: 9,  rate: 1.8, range: 70,  r: 11, splash: 35, heal: 0.2, dots: 30, scatter: 12, dot: 3, ai: 'flower' },
+    // 해적선: 돌진하며 길을 칠하다 부서지거나 적 후방에 도착하면 해적이 상륙 (rr = 원거리 피해 배율)
+    pirateship: { name: '해적선',   icon: '🚢', cost: 3, hp: 300, atk: 0,  spd: 12, rate: 1, range: 0, r: 15, trail: 6, rr: 0.6, ai: 'ship' },
+    // 해적킹: dr = 갑옷(한 번 맞을 때마다 줄어드는 피해), range = 갈고리 사거리, cone = 부채꼴 각도, pullEvery = 몇 번째 공격마다 끌어올지, pullRange = 끌어오는 범위
+    pirateking: { name: '해적킹',   icon: '⚓', cost: 5, hp: 500, atk: 80, spd: 8,  rate: 1, range: 45, r: 16, trail: 6, dr: 15, cone: 100, pullEvery: 3, pullRange: 90, ai: 'pking' },
+    // 두더지: 체력 없는 환경 오브젝트 — 땅속에 숨어 있다가 적이 밟으면 튀어올라요 (trig 감지, delay 지연, burst 피해 반경, paintR 칠 반경, dust 먼지 시간/반경, slow 이속 배율, miss 원거리 빗나감 확률, crawl 5증강 이동 시간)
+    mole: { name: '두더지', icon: '🕳️', cost: 3, hp: 1, atk: 100, spd: 0, rate: 0, range: 0, r: 12, trail: 0, nobar: true, ai: 'mole', trig: 16, delay: 0.3, burst: 30, paintR: 45, dust: 4, dustR: 60, slow: 0.6, miss: 0.7, crawl: 1.3 }
   }
 };
 
@@ -53,7 +59,8 @@ const LEAGUES = [                                  // min = 리그 시작 통솔
   { name: '루키 리그',   min: 100, unlock: ['fire', 'assassin'] },
   { name: '위즈 리그',   min: 200, unlock: ['witch', 'mage'] },
   { name: '스톤 리그',   min: 300, unlock: ['castle'] },
-  { name: '가든 리그',   min: 400, unlock: ['arma', 'flower'] }
+  { name: '가든 리그',   min: 400, unlock: ['arma', 'flower', 'mole'] },
+  { name: '오션 리그',   min: 500, unlock: ['pirateship', 'pirateking'] }
 ];
 
 const POWER = { ai: 20, pvp: 40 };                 // 승패에 따른 통솔력 기준값 (실제로는 점유율 차이에 따라 ±2)
@@ -104,10 +111,19 @@ const ZOMBIE = { atk: 0.8, hp: 1.05, reviveHp: 0.5, maxGen: 1 };      // 좀비:
 const JACKPOT = { hp: 0.4, income: 2, gemsPerKill: 3 };              // 보석 잭팟: 적 체력 -60%, 상대 코인 2배 속도, 처치 1명당 보석 3개
 const EVENT_ALIEN_BUDGET = 35;                                         // 외계인 군단 AI 시작 코인
 const EVENT_COLORS = { zombie: '#6f8f95', zombieAlt: '#a3b86c', alien: '#8aff2b', jackpot: '#c9f6ff' };   // 이벤트 때 상대 색 (좀비는 내 색과 비슷하면 zombieAlt)
-const ALIEN = { ufoEvery: 6, ufoCap: 8, pullRange: 110, pull: 15 };    // UFO 생성 주기(초)와 UFO당 최대 외계인 수 / 블랙홀 끌어당기는 반경과 속도(슬로우는 20%)
+const ALIEN = { ufoEvery: 6, ufoCap: 8, pullRange: 110, pull: 15, holeBudget: 60, holeMaxTime: 30 };    // 블랙홀 수명: 끌어당긴 (적 수 × 초)가 holeBudget에 닿거나, 처음 끌어당긴 뒤 holeMaxTime초가 지나면 사라져요
 const ALIEN_UNITS = {                                                  // 외계인 이벤트 전용 유닛 (소환 카드가 아니에요)
   slime:     { name: '슬라임 외계인', icon: '👾', cost: 1, hp: 130, atk: 50, spd: 7, rate: 1, range: 0, r: 11, trail: 6, ai: 'melee', alien: true },
-  raygun:    { name: '광선총 외계인', icon: '🛸', cost: 1, hp: 100, atk: 55, spd: 8, rate: 1.2, range: 100, r: 11, arrow: 5, pierce: true, ai: 'ranged', alien: true },
+  raygun:    { name: '광선총 외계인', icon: '🛸', cost: 1, hp: 100, atk: 55, spd: 8, rate: 1.2, range: 100, r: 11, arrow: 5, pierce: true, beam: true, ai: 'ranged', alien: true },
   ufo:       { name: 'UFO', icon: '🛸', cost: 3, hp: 150, atk: 0, spd: 0, rate: 0, range: 0, r: 18, ai: 'ufo', alien: true },
   blackhole: { name: '블랙홀', icon: '🕳️', cost: 3, hp: 150, atk: 0, spd: 0, rate: 0, range: 0, r: 16, ai: 'blackhole', alien: true }
+};
+
+// ---------- 이펙트 ----------
+const FX = { level: 2, shake: true };   // level: 0 = 이펙트 끄기(가벼움) / 1 = 보통 / 2 = 화려하게.  shake: 화면 흔들림 켜기/끄기
+
+// ---------- 오션 리그 ----------
+const PIRATE = { push: 25, flagBoost: 1.5, flagTime: 3 };              // 해적선 1증강 밀어내는 속도 / 5증강 깃발: 아군 이속 배율과 지속시간(초)
+const PIRATE_UNITS = {                                                  // 해적선이 부서지면 나오는 해적 (소환 카드가 아니에요)
+  pirate: { name: '해적', icon: '🏴‍☠️', cost: 0, hp: 90, atk: 40, spd: 10, rate: 1, range: 0, r: 10, trail: 4, ai: 'melee' }
 };

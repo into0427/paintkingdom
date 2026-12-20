@@ -2,7 +2,7 @@
 // ===== screens.js =====
 // 화면들 — 소환 버튼 줄, 캐릭터 선택, 튜토리얼 글, 홈 화면 글자들.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['screens.js'] = '2026.11.24-3';
+FV['screens.js'] = '2026.12-mole';
 
 function ui() {
   $('phase').textContent = S.phase === 'prep' ? '🎨 전투 준비' : S.phase === 'battle' ? '⚔️ 전투 중' : '🏁 종료';
@@ -28,7 +28,10 @@ const DESC = {                                     // 캐릭터 한 줄 설명 (
   mage: '번개 한 방으로 적을 잠깐 기절시켜요',
   castle: '적이 다가오면 기사를 계속 소환하는 건물',
   arma: '쉴드를 두르고 연쇄로 구르는 돌격병',
-  flower: '꽃씨로 적은 공격, 아군은 회복시켜요'
+  flower: '꽃씨로 적은 공격, 아군은 회복시켜요',
+  pirateship: '무지성 돌진으로 길을 칠하고, 부서지면 해적이 상륙해요',
+  pirateking: '갈고리로 물량을 쓸어버리는 안티 물량 탱커',
+  mole: '땅속에 숨어 있다가 밟으면 튀어올라요. 흙먼지로 감속, 원거리는 빗나가요'
 };
 
 function show(name) {                              // 화면 전환: home / select / tutorial / game
