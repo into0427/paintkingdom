@@ -2,7 +2,7 @@
 // ===== config.js =====
 // 숫자 설정 모음 — 캐릭터 능력치(CFG), 코인 속도, 리그, 팔레트 확률, 이벤트·AI 난이도 등. 밸런스 패치는 보통 이 파일만 바꾸면 돼요.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['config.js'] = '2026.12-mole';
+FV['config.js'] = '2026.12-gate';
 
 const CFG = {
   PREP: 60,            // 전투 전 준비 시간(초)
@@ -44,7 +44,11 @@ const CFG = {
     // 해적킹: dr = 갑옷(한 번 맞을 때마다 줄어드는 피해), range = 갈고리 사거리, cone = 부채꼴 각도, pullEvery = 몇 번째 공격마다 끌어올지, pullRange = 끌어오는 범위
     pirateking: { name: '해적킹',   icon: '⚓', cost: 5, hp: 500, atk: 80, spd: 8,  rate: 1, range: 45, r: 16, trail: 6, dr: 15, cone: 100, pullEvery: 3, pullRange: 90, ai: 'pking' },
     // 두더지: 체력 없는 환경 오브젝트 — 땅속에 숨어 있다가 적이 밟으면 튀어올라요 (trig 감지, delay 지연, burst 피해 반경, paintR 칠 반경, dust 먼지 시간/반경, slow 이속 배율, miss 원거리 빗나감 확률, crawl 5증강 이동 시간)
-    mole: { name: '두더지', icon: '🕳️', cost: 3, hp: 1, atk: 110, spd: 0, rate: 0, range: 0, r: 12, trail: 0, nobar: true, ai: 'mole', trig: 16, delay: 0.3, burst: 30, paintR: 45, dust: 4, dustR: 60, slow: 0.6, miss: 0.7, crawl: 1.3 }
+    mole: { name: '두더지', icon: '🕳️', cost: 3, hp: 1, atk: 110, spd: 0, rate: 0, range: 0, r: 12, trail: 0, nobar: true, ai: 'mole', trig: 16, delay: 0.3, burst: 30, paintR: 45, dust: 4, dustR: 60, slow: 0.6, miss: 0.7, crawl: 1.3 },
+    // 엔젤: 약한 원거리 서포터. 주기적으로 '천사의 가호' 장판을 아군 쪽에 펼쳐요 (bcool 재시전 간격, bzone 지속, br 반경, bspd 공속 배율, bonus 보너스 피해 비율, every 몇 번째 타격마다, bheal 4증강 초당 회복 비율)
+    angel: { name: '엔젤', icon: '😇', cost: 3, hp: 70, atk: 30, spd: 8, rate: 1.5, range: 100, r: 11, trail: 3, ai: 'angel', bcool: 5, bzone: 4, br: 70, bspd: 1.2, bonus: 0.6, every: 3, bheal: 0.015 },
+    // 천상의 문: 건물. 문이 있으면 카드로 소환한 캐릭터가 문에서 나오고, 체력 cloneHp·공격력 cloneAtk 배율의 복제체도 함께 나와요 (복제체는 색칠 안 함, 팀당 문 1개)
+    gate: { name: '천상의 문', icon: '⛩️', cost: 3, hp: 120, atk: 0, spd: 0, rate: 0, range: 0, r: 16, trail: 0, ai: 'gate', cloneHp: 1, cloneAtk: 0.5 }
   }
 };
 
@@ -60,7 +64,8 @@ const LEAGUES = [                                  // min = 리그 시작 통솔
   { name: '위즈 리그',   min: 200, unlock: ['witch', 'mage'] },
   { name: '스톤 리그',   min: 300, unlock: ['castle'] },
   { name: '가든 리그',   min: 400, unlock: ['arma', 'flower', 'mole'] },
-  { name: '오션 리그',   min: 500, unlock: ['pirateship', 'pirateking'] }
+  { name: '오션 리그',   min: 500, unlock: ['pirateship', 'pirateking'] },
+  { name: '헤븐 리그',   min: 600, unlock: ['angel', 'gate'] }
 ];
 
 const POWER = { ai: 20, pvp: 40 };                 // 승패에 따른 통솔력 기준값 (실제로는 점유율 차이에 따라 ±2)

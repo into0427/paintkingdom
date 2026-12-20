@@ -2,13 +2,13 @@
 // ===== screens.js =====
 // 화면들 — 소환 버튼 줄, 캐릭터 선택, 튜토리얼 글, 홈 화면 글자들.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['screens.js'] = '2026.12-angel';
+FV['screens.js'] = '2026.12-gate';
 
 function ui() {
   $('phase').textContent = S.phase === 'prep' ? '🎨 전투 준비' : S.phase === 'battle' ? '⚔️ 전투 중' : '🏁 종료';
   $('timer').textContent = Math.max(0, Math.ceil(S.t)) + '초';
   $('coin').textContent = '🪙 ' + S.coin[0];
-  document.querySelectorAll('.ub').forEach(b => { b.disabled = S.phase === 'over' || S.coin[0] < CFG.UNITS[b.dataset.t].cost; });
+  document.querySelectorAll('.ub').forEach(b => { b.disabled = S.phase === 'over' || S.coin[0] < CFG.UNITS[b.dataset.t].cost || (b.dataset.t === 'gate' && !!gateOf(1)); });
   const go = $('go');
   go.disabled = S.phase !== 'prep';
   go.textContent = S.phase === 'prep' ? '전투 시작 (남은 코인은 사라져요)' : S.phase === 'battle' ? `전투 중 · ${incomeEvery()}초마다 +1코인` : '전투 종료';
@@ -31,6 +31,7 @@ const DESC = {                                     // 캐릭터 한 줄 설명 (
   flower: '꽃씨로 적은 공격, 아군은 회복시켜요',
   pirateship: '무지성 돌진으로 길을 칠하고, 부서지면 해적이 상륙해요',
   pirateking: '갈고리로 물량을 쓸어버리는 안티 물량 탱커',
+  gate: '문에서 캐릭터가 나오고, 체력 1짜리 복제체도 함께 나와요 (색칠 못 함)',
   angel: '약하지만 빛 장판으로 아군의 공격 속도와 타격을 강화해요',
   mole: '땅속에 숨어 있다가 밟으면 튀어올라요. 흙먼지로 감속, 원거리는 빗나가요'
 };

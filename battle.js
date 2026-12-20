@@ -2,7 +2,7 @@
 // ===== battle.js =====
 // 전투 계산 — 소환, 피해, 캐릭터별 행동(기사·궁수·런처 등), 투사체, 게임 시작/종료.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['battle.js'] = '2026.12-angel';
+FV['battle.js'] = '2026.12-gate';
 
 function newGame(real) {
   S = { phase: 'prep', t: CFG.PREP, coin: [CFG.START_COIN, CFG.START_COIN],
@@ -29,9 +29,16 @@ function endBattle() {
   startRes1(a, b);                                 // 결과 화면 1(점유율 애니메이션) 다음에 결과 화면 2가 나와요
 }
 
+const GATE_SKIP = ['castle', 'launcher', 'gate'];   // 건물류(캐슬·페인트런처·문 자신)는 천상의 문 효과를 받지 않아요
 function spawn(team, type, x, y, free, mods) {
   if (type === 'mole') return spawnMole(team, x, y, free);   // 두더지는 유닛이 아니라 환경 오브젝트
   if (type === 'blackhole') { S.holes.push({ x, y, team, used: 0 }); return null; }   // 블랙홀은 유닛이 아니라 환경 오브젝트    // free = 소환 카드가 아닌 소환(캐슬/졸병), mods = 능력치 배율
+  if (type === 'gate' && gateOf(team)) return null;           // 문은 팀당 1개
+  let gate = null;                                          // 문이 있으면 카드로 소환한 캐릭터는 문에서 나와요 (건물 제외)
+  if (S.phase === 'battle' && !free && !(mods && mods.clone) && CFG.UNITS[type] && !GATE_SKIP.includes(type)) {   // 전투 중에만 발동
+    gate = gateOf(team);
+    if (gate) { x = gate.x + (Math.random() - .5) * 16; y = gate.y + (team === 1 ? -1 : 1) * (gate.d.r + 10); }
+  }
   let d = CFG.UNITS[type] || EXTRA[type];
   if (mods) { d = Object.assign({}, d); d.hp = Math.round(d.hp * (mods.hp || 1)); d.atk *= mods.atk || 1; d.spd *= mods.spd || 1; }
   if (team === 2 && S.event && S.event.mods) { const m = S.event.mods; d = Object.assign({}, d); d.hp = Math.round(d.hp * (m.hp || 1)); d.atk *= m.atk || 1; }   // 좀비/잭팟 이벤트 능력치
@@ -41,8 +48,10 @@ function spawn(team, type, x, y, free, mods) {
   if (!free) applyAug(u, team === 1 ? undefined : (S.aiAugs || {})[type]);   // 내 소환 카드는 해금한 증강, AI는 랜덤 증강이 자동 적용
   if (team === 2 && S.event) { if (S.event.type === 'zombie') { u.zombie = true; u.zgen = 0; } if (S.event.type === 'jackpot') u.glow = true; }
   if (u.d.rr) u.rr = u.d.rr; if (u.d.dr) u.dr = u.d.dr;
+  if (type === 'gate' && u.au && u.au.includes(1)) u.hp = u.max = Math.round(u.max * 1.6);   // 튼튼한 문
   S.units.push(u);
   summonFx(u);
+  if (gate) gateEmerge(gate, u);
   return u;
 }
 
@@ -118,6 +127,7 @@ function pickSpot(team, type, yMin, yMax) {
 function buy(type) {
   const d = CFG.UNITS[type];
   if (S.phase === 'over' || S.coin[0] < d.cost) return;
+  if (type === 'gate' && gateOf(1)) return;                   // 문은 팀당 1개
   S.coin[0] -= d.cost;
   { const st = S.stats; st.summoned[type] = (st.summoned[type] || 0) + 1; if (S.phase === 'battle') st.battleSummons++; else st.prepTypes[type] = 1; }
   const [x, y] = S.phase === 'prep' ? pickSpot(1, type, MID + 24, H - 20) : pickSpot(1, type, H - 40, H - 18);
@@ -146,7 +156,7 @@ function near(u) {
 
 function moveTo(u, tx, ty, dt, sp) {
   const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy) || 1;
-  const s = Math.min((sp || u.d.spd) * CFG.SPEED_SCALE * (u.cursed ? CFG.CURSE_MOVE : 1) * (u.spdMul || 1) * (u.padSpd || 1) * (u.slowT > 0 ? .8 : 1) * dt, d);
+  const s = Math.min((sp || u.d.spd) * CFG.SPEED_SCALE * (u.cursed ? CFG.CURSE_MOVE : 1) * (u.spdMul || 1) * (u.padSpd || 1) * (u.gateFast > 0 ? 1.3 : 1) * (u.slowT > 0 ? .8 : 1) * dt, d);
   u.x += dx / d * s; u.y += dy / d * s;
 }
 
@@ -181,7 +191,7 @@ function hurt(e, dmg, ranged, src, noRef) {        // 무적이면 무시, 쉴�
 }
 
 function think(u, dt) {
-  u.cd -= dt * (u.cursed ? CFG.CURSE_ATK : 1) * (u.atkMul || 1) * (u.blessT > 0 ? u.blessS : 1); if (u.hit > 0) u.hit -= dt; if (u.inv > 0) u.inv -= dt; if (u.slowT > 0) u.slowT -= dt;
+  u.cd -= dt * (u.cursed ? CFG.CURSE_ATK : 1) * (u.atkMul || 1) * (u.blessT > 0 ? u.blessS : 1); if (u.hit > 0) u.hit -= dt; if (u.inv > 0) u.inv -= dt; if (u.slowT > 0) u.slowT -= dt; if (u.gateFast > 0) u.gateFast -= dt;
   if (u.stun > 0) { u.stun -= dt; u.spray = false; return; }      // 경직 중에는 아무것도 못 함
   const D = u.d;
   if (D.tp && !u.tpDone) teleport(u);
@@ -191,6 +201,7 @@ function think(u, dt) {
   if (D.ai === 'flame') return flame(u, dt, e, d);
   if (D.ai === 'witch' || D.ai === 'mage') return cast(u, dt, e, d);
   if (D.ai === 'angel') return angel(u, dt, e, d);
+  if (D.ai === 'gate') { if (u.pulse > 0) u.pulse -= dt; return; }     // 문은 가만히 서서 빛나기만 해요
   if (D.ai === 'castle') return castle(u, dt, e, d);
   if (D.ai === 'ufo') return ufo(u, dt);
   if (D.ai === 'ship') return ship(u, dt);
@@ -499,7 +510,7 @@ function processDeaths() {                         // 죽은 캐릭터 처리 (�
     if (u.team === 2 && S.event && S.event.type === 'jackpot' && u.type !== 'egg') S.event.kills++;   // 보석 잭팟: 처치 수 세기
     if (u.team === 1 && S.event && S.event.type === 'zombie' && u.lastHit && u.lastHit.zombie && (u.lastHit.zgen || 0) < ZOMBIE.maxGen && CFG.UNITS[u.type] && u.type !== 'castle') reviveZombie(u);   // 좀비에게 죽으면 적 좀비로 부활
     if (u.type === 'pirateship') shipCrew(u);                                                   // 해적선: 부서지거나 도착하면 해적 상륙
-    if (u.type === 'pirateking' && u.au && u.au.includes(4)) spawn(u.team, 'pirate', u.x, u.y, true);   // 해적킹 4증강: 선장의 부름
+    if (u.type === 'pirateking' && u.au && u.au.includes(4) && !u.clone) spawn(u.team, 'pirate', u.x, u.y, true);   // 해적킹 4증강: 선장의 부름
     const k = u.lastHit;
     if (k && k.hp > 0 && k.vamp) k.hp = Math.min(k.max, k.hp + k.max * k.vamp);
     if (!u.au) continue;
@@ -558,7 +569,8 @@ function ship(u, dt) {                             // 해적선: 무지성으로
   if (u.team === 1 ? u.y <= 34 : u.y >= H - 34) { u.landed = true; u.hp = 0; }      // 도착: 배가 해체되며 해적이 상륙
 }
 
-function shipCrew(u) {                             // 해적선이 부서지거나 도착하면 해적이 그 자리에 상륙
+function shipCrew(u) {
+  if (u.clone) return;                              // 복제체는 해적을 못 데려와요                             // 해적선이 부서지거나 도착하면 해적이 그 자리에 상륙
   const au = u.au || [], n = au.includes(4) ? 3 : 2, mods = au.includes(3) ? { hp: 1.3, atk: 1.3 } : undefined;
   for (let i = 0; i < n; i++) spawn(u.team, 'pirate', u.x + (i - (n - 1) / 2) * 14, u.y, true, mods);
   S.fx.push({ x: u.x, y: u.y, t: 0, team: u.team, r: 22 });
@@ -747,4 +759,25 @@ function stepBless(dt) {                            // 가호 장판 안의 아�
     const a = Math.random() * TAU, r = z.r * Math.sqrt(Math.random());
     S.parts.push({ x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, vx: 0, vy: -26, r: 2.2, c: Math.random() < .5 ? '#fde047' : '#ffffff', life: .9, max: .9, g: -10 });
   }
+}
+
+/* ---------- 천상의 문 ---------- */
+function gateOf(team) { return S.units.find(u => u.type === 'gate' && u.team === team && u.hp > 0); }
+
+function gateEmerge(g, u) {                         // 문에서 캐릭터가 나올 때: 체력 1 복제체도 함께 + 빛기둥
+  const au = g.au || [], A = n => au.includes(n), list = [u];
+  const x2 = g.x + (Math.random() < .5 ? -1 : 1) * (18 + Math.random() * 8), y2 = g.y + (g.team === 1 ? -1 : 1) * (g.d.r + 10);
+  const c = spawn(u.team, u.type, x2, y2, true, { clone: true, atk: A(2) ? .75 : g.d.cloneAtk });   // free=true: 증강 없이 복제
+  if (c) {
+    const full = c.max;
+    c.clone = true; c.card = false; c.nobar = true; c.shield = 0; c.shMax = 0;       // 복제체: 죽어도 사망 기록 없음, 체력바 없음
+    c.hp = c.max = A(5) ? Math.max(1, Math.round(full * .25)) : g.d.cloneHp;
+    c.d = Object.assign({}, c.d, { trail: 0, arrow: 0 });                               // 색칠 안 함
+    c.inv = u.inv;                                                                       // 소환 직후 보호막은 원본과 같게
+    list.push(c);
+  }
+  for (const q of list) { if (A(4)) q.inv = Math.max(q.inv || 0, 2); if (A(3)) q.gateFast = 3; }
+  g.pulse = .6;
+  S.fx.push({ x: g.x, y: g.y, t: 0, team: g.team, life: .6, gateBeam: true, r: g.d.r });
+  burst(g.x, g.y - 6, ['#fde047', '#ffffff', '#fef3c7', HEX[g.team]], 16, 120, 2.8, .8, 80);
 }

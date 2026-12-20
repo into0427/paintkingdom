@@ -2,7 +2,7 @@
 // ===== draw.js =====
 // 게임 화면 그리기 — 캐릭터 그림, 페인트 칠, 금속 광택, 이펙트.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['draw.js'] = '2026.12-angel';
+FV['draw.js'] = '2026.12-gate';
 
 function renderPaint() {
   const d = img.data, o = S.owner, sh = SHINE.on, sw0 = (clock * 38) % (GW + GH * .6 + 60) - 30, tk = Math.floor(clock * 7) * 40503, jp = !!(S && S.event && S.event.type === 'jackpot' && screen === 'game');
@@ -191,6 +191,7 @@ function drawMage(u, c) {
 function drawUnit(u) {
   const D = u.d, x = u.x, y = u.y, r = D.r, c = u.hit > 0 ? '#ffffff' : HEX[u.team];
   ctx.save();
+  if (u.clone) ctx.globalAlpha = .55;                // 복제체는 반투명
   ctx.lineWidth = 2; ctx.strokeStyle = '#1b1f3b';
   if (u.type === 'titan') drawTitan(u, c);
   else if (u.type === 'chicken') drawChicken(u, c);
@@ -198,6 +199,7 @@ function drawUnit(u) {
   else if (u.type === 'assassin') drawAssassin(u, c);
   else if (u.type === 'witch') drawWitch(u, c);
   else if (u.type === 'angel') drawAngel(u, c);
+  else if (u.type === 'gate') drawGate(u, c);
   else if (u.type === 'mage') drawMage(u, c);
   else if (u.type === 'castle') drawCastle(u, c);
   else if (u.type === 'arma') drawArma(u, c);
@@ -330,6 +332,13 @@ function draw() {
     if (f.spark) {                                  // 광선 총구 섬광 / 맞은 자리 불꽃
       ctx.strokeStyle = '#e0fbff'; ctx.lineWidth = 2;
       for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + f.t * 4, q = f.r * (.4 + f.t * 3); ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * q * .5, f.y + Math.sin(a) * q * .5); ctx.lineTo(f.x + Math.cos(a) * q, f.y + Math.sin(a) * q); ctx.stroke(); }
+    } else if (f.gateBeam) {                            // 문에서 소환될 때: 하늘에서 내려오는 빛기둥과 바닥 고리
+      const k = f.t / f.life, w = f.r * (1.1 - k * .8), fa = ctx.globalAlpha;
+      const gr = ctx.createLinearGradient(0, f.y - 90, 0, f.y);
+      gr.addColorStop(0, 'rgba(253,224,71,0)'); gr.addColorStop(1, 'rgba(255,255,255,.95)');
+      ctx.fillStyle = gr; ctx.globalAlpha = fa * .85; ctx.fillRect(f.x - w, f.y - 90, w * 2, 90);
+      ctx.globalAlpha = fa; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (.6 + k * 1.2), f.r * (.3 + k * .6), 0, 0, TAU); ctx.stroke();
     } else if (f.shock) {                               // 퍼져나가는 물결 (색 채움 + 굵은 테두리 + 하얀 속테두리)
       const k = f.t / (f.life || .35), rr = f.r * (.3 + k * 1.5), fa = ctx.globalAlpha;
       ctx.globalAlpha = fa * .22; ctx.fillStyle = HEX[f.team] || '#fff'; ctx.beginPath(); ctx.arc(f.x, f.y, rr, 0, TAU); ctx.fill();
@@ -648,4 +657,33 @@ function drawBless() {                              // 천사의 가호 장판: 
     ctx.lineCap = 'butt';
   }
   ctx.globalAlpha = 1;
+}
+
+/* ---------- 천상의 문 ---------- */
+function drawGate(u, c) {
+  const x = u.x, r = u.d.r, pu = Math.max(0, u.pulse || 0) / .6, bob = Math.sin(clock * 2 + (u.seed || 0)) * 1.5, y = u.y + bob;
+  ctx.fillStyle = `rgba(253,224,71,${.22 + pu * .4})`;                                  // 후광
+  ctx.beginPath(); ctx.arc(x, y - 2, r + 9 + pu * 7, 0, TAU); ctx.fill();
+  for (const sg of [-1, 1]) {                                                          // 흰 기둥 + 금띠 + 팀 색 보석
+    const px = x + sg * (r - 2);
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.rect(px - 3.5, y - r + 3, 7, r * 2 - 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#facc15'; ctx.fillRect(px - 4.5, y - r + 3, 9, 3); ctx.fillRect(px - 4.5, y + r - 6, 9, 3);
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(px, y - r - 1, 3.2, 0, TAU); ctx.fill(); ctx.stroke();
+  }
+  const gr = ctx.createRadialGradient(x, y + 2, 1, x, y + 2, r);                       // 문 안쪽의 빛
+  gr.addColorStop(0, '#ffffff'); gr.addColorStop(.55, 'rgba(253,230,138,.92)'); gr.addColorStop(1, 'rgba(253,224,71,.2)');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(x - r + 5, y + r - 3); ctx.lineTo(x - r + 5, y - 3); ctx.arc(x, y - 3, r - 5, Math.PI, TAU); ctx.lineTo(x + r - 5, y + r - 3); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';   // 문 안에서 소용돌이치는 빛
+  for (let i = 0; i < 3; i++) { const a0 = clock * (2 + i * .7) + i * 2; ctx.beginPath(); ctx.arc(x, y + 4, 3.5 + i * 3.2, a0, a0 + 1.7); ctx.stroke(); }
+  ctx.lineCap = 'butt';
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 4.5;                                    // 금빛 아치
+  ctx.beginPath(); ctx.arc(x, y - 3, r - 2, Math.PI, TAU); ctx.stroke();
+  ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y - 3, r + .3, Math.PI, TAU); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.2;            // 아치 위 작은 날개
+  for (const sg of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sg * 8, y - r - 3, 7, 3.4, sg * -.5 + Math.sin(clock * 6) * .08, 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(x, y - r - 9, 6, 2.2, 0, 0, TAU); ctx.stroke();   // 광륜
+  ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = 'rgba(30,41,59,.5)'; ctx.lineWidth = 1;   // 바닥 구름
+  [[-13, r + 1, 6.5], [-4, r + 4, 7.5], [7, r + 2, 7], [15, r, 5]].forEach(([dx, dy, rr], i) => { ctx.beginPath(); ctx.arc(x + dx, y + dy + Math.sin(clock * 2 + i) * 1, rr, 0, TAU); ctx.fill(); });
+  if (FX.level && S && S.parts && S.phase === 'battle' && Math.random() < .08) S.parts.push({ x: x + (Math.random() - .5) * r * 1.4, y: y + r - 4, vx: 0, vy: -26, r: 1.8, c: Math.random() < .5 ? '#fde047' : '#fff', life: .9, max: .9, g: -10 });   // 피어오르는 빛 알갱이
 }

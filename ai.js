@@ -2,10 +2,10 @@
 // ===== ai.js =====
 // AI 지휘관 — 지휘관 목록, 덱, 배치 구역, 상성표, 특별 이벤트, 전투 중 AI 운영.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['ai.js'] = '2026.12-angel';
+FV['ai.js'] = '2026.12-gate';
 
 function aiBuyOne() {
-  const names = Object.keys(CFG.UNITS).filter(k => CFG.UNITS[k].cost <= S.coin[1] && S.aiPool.includes(k));   // AI는 내 리그에 열린 캐릭터만
+  const names = Object.keys(CFG.UNITS).filter(k => CFG.UNITS[k].cost <= S.coin[1] && S.aiPool.includes(k) && k !== 'gate');   // AI는 내 리그에 열린 캐릭터만
   if (!names.length) return false;
   const w = { knight: 5, archer: 3, launcher: 1.5, chicken: 1.5, titan: 1.5, fire: 2, assassin: 1, witch: 2, mage: 1.5, castle: 1, arma: 2, flower: 1.5 };
   let sum = 0; names.forEach(k => sum += (w[k] || 1.5));
