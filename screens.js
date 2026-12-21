@@ -2,7 +2,7 @@
 // ===== screens.js =====
 // 화면들 — 소환 버튼 줄, 캐릭터 선택, 튜토리얼 글, 홈 화면 글자들.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['screens.js'] = '2026.12-gate';
+FV['screens.js'] = '2026.12-lab';
 
 function ui() {
   $('phase').textContent = S.phase === 'prep' ? '🎨 전투 준비' : S.phase === 'battle' ? '⚔️ 전투 중' : '🏁 종료';
@@ -39,7 +39,7 @@ const DESC = {                                     // 캐릭터 한 줄 설명 (
 function show(name) {                              // 화면 전환: home / select / tutorial / game
   screen = name; if (name === 'home') refreshHome();
   if (name === 'home' || name === 'game') applyColors();            // 이벤트 상대 색은 게임 화면에서만 적용
-  for (const id of ['home', 'select', 'profile', 'palette', 'augscr', 'missions', 'settings', 'tutorial']) $(id).hidden = id !== name;
+  for (const id of ['home', 'select', 'profile', 'palette', 'augscr', 'missions', 'settings', 'tutorial', 'lab']) $(id).hidden = id !== name;
 }
 
 function buildShop() {                             // 선택한 캐릭터만 소환 버튼으로 만들기
@@ -133,4 +133,126 @@ function refreshHome() {
   $('lmsg').textContent = (nx ? `다음 리그까지 ${nx.min - SAVE.power} · ` : '') + `다음 팔레트까지 ${toPal}`;
   $('palN').textContent = SAVE.palettes ? `(${SAVE.palettes})` : '';
   $('bPal').classList.toggle('glow', SAVE.palettes > 0);
+  $('labN').textContent = SAVE.drops ? `(${SAVE.drops})` : '';
+  $('bLab').classList.toggle('glow', (SAVE.drops || 0) >= LAB.entry || !!(SAVE.lab && SAVE.lab.on));
+}
+
+/* ====================================================
+   페인트 실험실 — 물감 방울로 '농도 올리기'
+   (방울을 한 개씩 떨어뜨릴수록 보상이 커지지만, 넘치면 펑! 언제 멈출지는 내가 정해요)
+   ==================================================== */
+const LAB_COLORS = ['#4aa3ff', '#7c5cff', '#ff5fa2', '#ffb02e', '#46e08a'];
+
+let labBusy = false;
+
+const labWait = ms => new Promise(r => setTimeout(r, ms));
+
+function labSt() { return (SAVE.lab && typeof SAVE.lab === 'object') ? SAVE.lab : (SAVE.lab = { on: false, step: 0 }); }
+
+function labFx(id, cls, ms) {                       // 애니메이션 클래스를 껐다 켜서 다시 재생
+  const e = $(id); e.classList.remove(cls); void e.getBoundingClientRect(); e.classList.add(cls);
+  if (ms) setTimeout(() => e.classList.remove(cls), ms);
+}
+
+function labLevel(step, color, instant) {           // 비커 액체 높이와 색
+  const g = $('labliqg'), n = LAB.gems.length;
+  if (instant) g.style.transition = 'none';
+  g.style.transform = `translateY(${200 * (1 - step / n)}px)`;
+  $('labliqr').style.fill = color; $('labwave').style.fill = color;
+  if (instant) { void g.getBoundingClientRect(); g.style.transition = ''; }
+}
+
+function buildLab(msg, tone) {
+  const st = labSt(), n = LAB.gems.length;
+  SAVE.drops = SAVE.drops || 0; SAVE.shards = SAVE.shards || 0;
+  $('labDrops').textContent = `🧪 방울 ${SAVE.drops}`; $('labShards').textContent = `🎨 조각 ${SAVE.shards}/${LAB.shardNeed}`; $('labGems').textContent = `💎 ${SAVE.gems}`;
+  const box = $('labladder'); box.innerHTML = '';
+  for (let i = n - 1; i >= 0; i--) {                // 높은 단계가 위
+    const r = document.createElement('div');
+    r.className = 'lstep' + (st.on && st.step === i ? ' cur' : '') + (st.on && st.step > i ? ' done' : '');
+    r.innerHTML = `<span>${i + 1}단계 · 성공 ${Math.round(LAB.chance[i] * 100)}%</span><b>💎 ${LAB.gems[i]}${LAB.shard[i] ? ` · 🎨 ${Math.round(LAB.shard[i] * 100)}%` : ''}</b>`;
+    box.appendChild(r);
+  }
+  labLevel(st.on ? st.step : 0, LAB_COLORS[Math.max(0, st.step - 1)]);
+  $('labpipfill').style.fill = LAB_COLORS[Math.min(st.step, n - 1)];
+  const go = $('labgo'), cash = $('labcash');
+  go.textContent = st.on ? `💧 한 방울 더! (성공 ${Math.round(LAB.chance[st.step] * 100)}%)` : `🧪 실험 시작 (방울 ${LAB.entry}개)`;
+  go.disabled = labBusy || (!st.on && SAVE.drops < LAB.entry);
+  cash.hidden = !st.on; cash.disabled = labBusy || st.step < 1;
+  cash.textContent = st.step ? `✋ 여기서 멈추고 받기 (💎 ${LAB.gems[st.step - 1]})` : '✋ 첫 방울을 떨어뜨리세요';
+  const m = $('labmsg');
+  m.className = tone || '';
+  m.innerHTML = msg || (st.on ? '넘치기 전에 멈추세요!' : (SAVE.drops < LAB.entry ? `방울이 부족해요. 판이 끝나면 방울을 받아요! (참가비 ${LAB.entry}개)` : '방울을 떨어뜨릴수록 보상이 커져요. 넘치면 펑!'));
+}
+
+function labPop(text, color, big) {                 // 성공 글자 + 물결 (대성공이면 무지개 고리)
+  const p = $('labpop'); p.textContent = text; p.style.color = color; labFx('labpop', 'go', 1100);
+  if (big) labFx('labring', 'go', 1000);
+}
+
+async function labGo() {
+  const st = labSt(), n = LAB.gems.length; if (labBusy) return;
+  if (!st.on) {                                      // 실험 시작: 참가비를 내고 시작
+    if ((SAVE.drops || 0) < LAB.entry) return;
+    SAVE.drops -= LAB.entry; st.on = true; st.step = 0; persist(); buildLab('첫 방울을 떨어뜨려 보세요!'); return;
+  }
+  labBusy = true; buildLab('💧…');
+  $('labdrip').style.background = LAB_COLORS[st.step]; labFx('labdrip', 'go', 520);
+  await labWait(480);
+  if (Math.random() < LAB.chance[st.step]) {         // ── 성공
+    st.step++; persist();
+    const col = LAB_COLORS[st.step - 1], rp = $('labripple');
+    labLevel(st.step, col);
+    rp.style.top = (212 - 40 * st.step) + 'px'; labFx('labripple', 'go', 850);
+    $('labbeaker').style.setProperty('--lc', col); labFx('labbeaker', 'glow', 950);
+    const row = $('labladder').children[n - st.step]; if (row) labFx_el(row, 'pop', 600);
+    labPop(st.step >= n ? '대성공!' : st.step >= 4 ? '굉장해요!' : '성공!', col, st.step >= n);
+    await labWait(750);
+    labBusy = false;
+    if (st.step >= n) { labCash(true); return; }
+    buildLab(`성공! ${st.step}단계 — 여기서 멈추면 💎 ${LAB.gems[st.step - 1]}`, 'good'); return;
+  }
+  await labFail();                                   // ── 실패
+}
+
+function labFx_el(e, cls, ms) { e.classList.remove(cls); void e.getBoundingClientRect(); e.classList.add(cls); setTimeout(() => e.classList.remove(cls), ms); }
+
+async function labFail() {                          // 부글부글 → 펑! → 자욱한 연기 → 그을린 비커
+  const st = labSt(), bk = $('labbeaker'), sm = $('labsmoke'), msg = `💥 펑! 넘쳤어요… 꽝! 방울 ${LAB.refund}개를 돌려받았어요`;
+  st.on = false; st.step = 0; SAVE.drops = (SAVE.drops || 0) + LAB.refund; persist();
+  bk.classList.add('swell'); labLevel(5, '#ff5a3c');
+  $('labmsg').className = 'bad'; $('labmsg').textContent = '으으… 부글부글 끓어올라요…!';
+  await labWait(950);
+  bk.classList.remove('swell'); bk.classList.add('soot');
+  labFx('labflash', 'go', 500); labFx('labboom', 'go', 1400); labFx('lab', 'shake', 650);
+  labLevel(0, '#ff5a3c', true);
+  sm.classList.remove('on'); void sm.getBoundingClientRect(); sm.classList.add('on');
+  await labWait(650);
+  $('labmsg').className = 'bad'; $('labmsg').textContent = msg;
+  await labWait(1900);
+  bk.classList.remove('soot'); sm.classList.remove('on');
+  labBusy = false; buildLab(msg, 'bad');
+}
+
+function labCash(full) {
+  const st = labSt(); if (!st.on || st.step < 1 || labBusy) return;
+  const i = st.step - 1, g = LAB.gems[i]; SAVE.gems += g;
+  let sh = '';
+  if (Math.random() < LAB.shard[i]) {                // 가끔 덤으로 팔레트 조각
+    SAVE.shards = (SAVE.shards || 0) + 1; sh = `🎨 팔레트 조각 +1 (${SAVE.shards}/${LAB.shardNeed})`;
+    while (SAVE.shards >= LAB.shardNeed) { SAVE.shards -= LAB.shardNeed; SAVE.palettes++; sh = '🎁 조각이 모여 팔레트 +1!'; }
+  }
+  st.on = false; st.step = 0; persist();
+  labFx('labbeaker', 'win', 950);
+  $('lrTitle').textContent = full ? '🌈 대성공!' : '✨ 실험 성공!'; $('lrGem').textContent = '+' + g; $('lrShard').innerHTML = sh || '&nbsp;';
+  $('labreward').hidden = false;
+  buildLab('좋아요! 다음 실험도 해볼까요?', 'good');
+}
+
+function initLab() {                                 // 버튼 연결 (main.js에서 한 번 불러요)
+  $('bLab').onclick = () => { labBusy = false; $('labreward').hidden = true; buildLab(); show('lab'); };
+  $('labgo').onclick = labGo;
+  $('labcash').onclick = () => labCash(false);
+  $('labback').onclick = () => show('home');
+  $('lrOk').onclick = () => { $('labreward').hidden = true; buildLab('좋아요! 다음 실험도 해볼까요?', 'good'); labFx('labGems', 'bump', 600); };
 }

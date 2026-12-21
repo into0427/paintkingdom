@@ -2,9 +2,9 @@
 // ===== missions.js =====
 // 미션 — 미션 목록과 판정, 미션 화면.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['missions.js'] = '2026.12-angel';
+FV['missions.js'] = '2026.12-mission';
 
-const RANGED = ['archer', 'launcher', 'witch', 'mage', 'flower', 'fire', 'angel'], MELEE = ['knight', 'titan', 'assassin', 'arma', 'pirateking'];
+const RANGED = ['archer', 'launcher', 'witch', 'mage', 'flower', 'fire', 'angel'], MELEE = ['knight', 'titan', 'assassin', 'arma', 'pirateship', 'pirateking'];
 
 const only = (c, list) => { const ks = Object.keys(c.st.summoned); return ks.length > 0 && ks.every(k => list.includes(k)); };
 
@@ -40,11 +40,30 @@ const MISSIONS = [
   { id: 'witchWin', lv: 2, txt: '마녀를 소환하고 승리하기', req: ['witch'], ok: c => c.win && sm(c, 'witch') >= 1 },
   { id: 'big', lv: 2, txt: '점유율 차이 30% 이상으로 승리하기', ok: c => c.win && c.d >= .3 },
 
+  // 오션 리그
+  { id: 'crew6', lv: 1, txt: '해적선에서 해적을 한 판에 6명 이상 상륙시키기', req: ['pirateship'], ok: c => c.st.crew >= 6 },
+  { id: 'shipWin', lv: 2, txt: '해적선을 2척 이상 소환하고 승리하기', req: ['pirateship'], ok: c => c.win && sm(c, 'pirateship') >= 2 },
+  { id: 'hook8', lv: 2, txt: '해적킹의 갈고리로 한 판에 적을 8명 이상 끌어오기', req: ['pirateking'], ok: c => c.st.pulled >= 8 },
+  { id: 'hook20', lv: 3, txt: '해적킹의 갈고리로 한 판에 적을 20명 이상 끌어오기', req: ['pirateking'], ok: c => c.st.pulled >= 20 },
+  { id: 'kingLive', lv: 3, txt: '해적킹이 처음부터 끝까지 살아남아 승리하기', req: ['pirateking'], ok: c => c.win && sm(c, 'pirateking') >= 1 && !c.st.deaths.pirateking },
+  // 가든 리그
+  { id: 'moleWin', lv: 1, txt: '두더지를 2개 이상 소환하고 승리하기', req: ['mole'], ok: c => c.win && sm(c, 'mole') >= 2 },
+  { id: 'moleHit6', lv: 2, txt: '두더지 폭발로 한 판에 적을 6명 이상 맞히기', req: ['mole'], ok: c => c.st.moleHits >= 6 },
+  { id: 'moleMiss8', lv: 2, txt: '두더지 흙먼지로 적의 원거리 공격이 8번 이상 빗나가게 하기', req: ['mole'], ok: c => c.st.moleMiss >= 8 },
+  { id: 'moleTwice', lv: 4, txt: '두더지 한 개로 폭발을 두 번 일으키기 (5증강 필요)', req: ['mole'], need: () => (SAVE.augs.mole || []).includes(5), ok: c => c.st.moleTwice >= 1 },
+  // 헤븐 리그
+  { id: 'bless6', lv: 1, txt: '엔젤의 가호 장판을 한 판에 6번 이상 펼치기', req: ['angel'], ok: c => c.st.blessCast >= 6 },
+  { id: 'blessHit15', lv: 2, txt: '가호의 보너스 타격을 한 판에 15번 이상 넣기', req: ['angel'], ok: c => c.st.blessCrit >= 15 },
+  { id: 'angelLive3', lv: 4, txt: '엔젤을 3마리 이상 살려 둔 채로 승리하기', req: ['angel'], ok: c => c.win && c.angelAlive >= 3 },
+  { id: 'clone8', lv: 2, txt: '천상의 문으로 복제체를 8마리 이상 만들고 승리하기', req: ['gate'], ok: c => c.win && c.st.clones >= 8 },
+  { id: 'cloneKill5', lv: 3, txt: '복제체로 적을 5명 이상 처치하기', req: ['gate'], ok: c => c.st.cloneKills >= 5 },
+  { id: 'gate55', lv: 4, txt: '천상의 문을 쓰고 점유율 55% 이상으로 승리하기', req: ['gate'], ok: c => c.win && sm(c, 'gate') >= 1 && c.a / (c.a + c.b) >= .55 },
+
   { id: 'streak5', lv: 3, type: 'streak', target: 5, txt: '5연승 하기' },
   { id: 'wipe', lv: 4, txt: '게임이 끝났을 때 적이 한 명도 남지 않게 하기', ok: c => c.enemyAlive === 0 && c.st.killsTotal >= 3 },
   { id: 'noLoss', lv: 4, txt: '내 캐릭터를 하나도 잃지 않고 승리하기', ok: c => c.win && total(c.st.deaths) === 0 && total(c.st.summoned) >= 5 },
   { id: 'rangedOnly', lv: 3, txt: '원거리 캐릭터(궁수·페인트런처·마녀·마법사·꽃순이·소방관·엔젤)만 써서 승리하기', need: o => RANGED.filter(k => o.includes(k)).length >= 2, ok: c => c.win && only(c, RANGED) },
-  { id: 'meleeOnly', lv: 3, txt: '근접 캐릭터(기사·타이탄·암살자·아르마딜로)만 써서 승리하기', need: o => MELEE.filter(k => o.includes(k)).length >= 2, ok: c => c.win && only(c, MELEE) },
+  { id: 'meleeOnly', lv: 3, txt: '근접 캐릭터(기사·타이탄·암살자·아르마딜로·해적선·해적킹)만 써서 승리하기', need: o => MELEE.filter(k => o.includes(k)).length >= 2, ok: c => c.win && only(c, MELEE) },
   { id: 'crush', lv: 4, txt: '점유율 차이 50% 이상으로 압승하기', ok: c => c.win && c.d >= .5 },
   { id: 'mix6', lv: 3, txt: '한 판에 서로 다른 캐릭터 6종 이상 소환하기', need: o => o.length >= 6, ok: c => Object.keys(c.st.summoned).length >= 6 },
   { id: 'kill25', lv: 3, txt: '한 판에 적을 25명 이상 처치하기', ok: c => c.st.killsTotal >= 25 }
@@ -69,7 +88,7 @@ function fillMissions() {
 
 function missionCtx(a, b) {
   const st = S.stats;
-  return { win: a > b, loss: a < b, a, b, d: (a + b) ? Math.abs(a - b) / (a + b) : 0, st, enemyAlive: S.units.filter(u => u.team === 2 && u.hp > 0 && u.type !== 'egg').length };
+  return { win: a > b, loss: a < b, a, b, d: (a + b) ? Math.abs(a - b) / (a + b) : 0, st, enemyAlive: S.units.filter(u => u.team === 2 && u.hp > 0 && u.type !== 'egg').length, angelAlive: S.units.filter(u => u.team === 1 && u.hp > 0 && u.type === 'angel' && !u.clone).length };
 }
 
 function evalMissions(c) {                         // 전투가 끝날 때 미션 3개를 검사, 완료하면 보석 지급 후 새 미션으로 교체

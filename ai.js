@@ -2,7 +2,7 @@
 // ===== ai.js =====
 // AI 지휘관 — 지휘관 목록, 덱, 배치 구역, 상성표, 특별 이벤트, 전투 중 AI 운영.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['ai.js'] = '2026.12-gate';
+FV['ai.js'] = '2026.12-lab';
 
 function aiBuyOne() {
   const names = Object.keys(CFG.UNITS).filter(k => CFG.UNITS[k].cost <= S.coin[1] && S.aiPool.includes(k) && k !== 'gate');   // AI는 내 리그에 열린 캐릭터만
@@ -77,7 +77,9 @@ const ZONE = {
   mage:     { d: [.78, .96], x: [.10, .90] },
   chicken:  { d: [.82, .97], x: [.05, .95] },
   pirateship: { d: [.04, .14], x: [.10, .90] },
-  pirateking: { d: [.04, .14], x: [.20, .80] }
+  pirateking: { d: [.04, .14], x: [.20, .80] },
+  mole:     { d: [.04, .20], x: [.12, .88] },      // 두더지는 적이 밟을 앞쪽에
+  gate:     { d: [.45, .60], x: [.38, .62] }       // 문은 중앙 뒤쪽 (칠하기 공백이 한쪽에 몰리지 않게)
 };
 
 // 덱: cards = 종류별 개수 (코인 합 30), place = 이 덱만의 배치 규칙 (behind = 그 캐릭터 바로 뒤)
@@ -101,7 +103,11 @@ const DECKS = {
   // 오션 리그
   pirateRaid:   { name: '해적 습격', cards: { pirateship: 4, knight: 18 } },
   pirateMix:    { name: '해적단', cards: { pirateship: 3, pirateking: 1, archer: 4, knight: 8 } },
-  hookLegion:   { name: '갈고리 군단', cards: { pirateking: 2, pirateship: 2, knight: 8, fire: 2 } }
+  hookLegion:   { name: '갈고리 군단', cards: { pirateking: 2, pirateship: 2, knight: 8, fire: 2 } },
+  // 가든·헤븐 리그
+  moleField:    { name: '두더지 지뢰밭', cards: { mole: 4, launcher: 2, knight: 10 }, place: { mole: { d: [.04, .18], x: [.12, .88] } } },
+  angelSquad:   { name: '천사 부대', cards: { angel: 3, pirateking: 1, archer: 4, knight: 8 }, place: { angel: { d: [.66, .80], x: [.25, .75] } } },
+  gateKeeper:   { name: '천상의 문', cards: { gate: 1, titan: 2, archer: 4, angel: 1, knight: 6 }, place: { gate: { d: [.45, .58], x: [.42, .58] } } }
 };
 
 // 지휘관: min = 등장 최소 리그(통솔력÷100), need = 이 캐릭터가 열려 있어야 등장, acc = 정확도 보정, accMul = 정확도 배율, scout = 내 출전 목록을 보고 카운터 덱 선택
@@ -120,14 +126,21 @@ const COMMANDERS = [
   { id: 'tiger',   name: '돌격 타이거',     style: '타이탄+꽃순이', decks: ['titanFlower'], min: 4, need: ['titan', 'flower'] },
   { id: 'rai',     name: '그림자 라이',     style: '타이탄 돌파',  decks: ['titanBreak'], min: 4, need: ['arma'] },
   { id: 'bart',    name: '해적 대장 바솔로뮤', style: '해적 습격',  decks: ['pirateRaid', 'pirateMix'], min: 5, need: ['pirateship'] },
-  { id: 'hook',    name: '갈고리 선장 후크',   style: '갈고리 군단', decks: ['hookLegion'], min: 5, need: ['pirateking'] }
+  { id: 'hook',    name: '갈고리 선장 후크',   style: '갈고리 군단', decks: ['hookLegion'], min: 5, need: ['pirateking'] },
+  { id: 'mori',    name: '땅꾼 모리',         style: '두더지 지뢰밭', decks: ['moleField'], min: 4, need: ['mole'] },
+  { id: 'seraph',  name: '성녀 세라핌',       style: '천사 부대',   decks: ['angelSquad'], min: 6, need: ['angel'] },
+  { id: 'gabriel', name: '문지기 가브리엘',   style: '천상의 문',   decks: ['gateKeeper'], min: 6, need: ['gate'] }
 ];
 
 function aiAcc(c) {                                // 정확도 = 0.8 × (1 − 0.62^(리그 번호+1)) + 지휘관 보정, 항상 15%~80%
   const i = Math.floor(SAVE.power / 100);
-  let a = AI_ACC_MAX * (1 - Math.pow(0.62, i + 1)) + AI_ACC_BONUS;
+  let a = AI_ACC_MAX * (1 - Math.pow(0.62, i + 1));
+  if (i < AI_EARLY.length) a *= AI_EARLY[i];        // 초반 리그는 AI가 더 약해요
+  a += AI_ACC_BONUS;
   if (c.accFixed) a += .15;                        // 특별 지휘관은 정확도가 높음 (그래도 80% 상한)
   else { a += (c.acc || 0); if (c.accMul) a *= c.accMul; }
+  const ls = SAVE.lossStreak || 0;                  // 연패 보호: 초반 리그에서 연달아 지면 AI가 점점 약해져요
+  if (i <= LOSS_PROTECT.upto && ls >= LOSS_PROTECT.from) a *= Math.max(LOSS_PROTECT.floor, 1 - LOSS_PROTECT.step * (ls - LOSS_PROTECT.from + 1));
   return Math.max(AI_ACC_MIN, Math.min(AI_ACC_MAX, a));
 }
 
@@ -234,7 +247,7 @@ function freeSpot(x, y, r) {                       // 다른 AI 캐릭터와 겹
 }
 
 function placeDeck(deck, acc) {                    // 덱을 소환해서 배치: 유닛마다 정확도 확률로 정석 위치, 아니면 아무 곳
-  const ORD = ['titan', 'arma', 'pirateking', 'pirateship', 'castle', 'knight', 'fire', 'flower', 'assassin', 'launcher', 'archer', 'witch', 'mage', 'chicken'];
+  const ORD = ['titan', 'arma', 'pirateking', 'pirateship', 'castle', 'gate', 'knight', 'fire', 'flower', 'assassin', 'launcher', 'archer', 'witch', 'mage', 'chicken'];
   const ord = k => { const i = ORD.indexOf(k); return i < 0 ? 50 : i; };
   Object.keys(deck.cards).filter(k => deck.cards[k] > 0).sort((a, b) => ord(a) - ord(b)).forEach(type => {
     const n = deck.cards[type], r = UDEF(type).r, pts = layout(n, specFor(type, deck), type);

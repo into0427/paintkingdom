@@ -2,7 +2,7 @@
 // ===== progress.js =====
 // 통솔력 / 리그 / 전투 결과 처리 (결과 화면 2의 글 내용 포함).
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['progress.js'] = '2026.11.24-3';
+FV['progress.js'] = '2026.12-lab';
 
 function leagueIdx(p) { let i = 0; LEAGUES.forEach((l, n) => { if (p >= l.min) i = n; }); return i; }
 
@@ -17,6 +17,7 @@ function applyResult(a, b) {                       // 전투 결과를 통솔력
   const delta = Math.round(POWER.ai - 2 + 4 * Math.min(1, d / .5));     // 점유율 차이에 따라 18~22
   const before = SAVE.power, lg0 = leagueIdx(SAVE.maxPower);
   const ch = a > b ? delta : a < b ? -delta : 0;
+  SAVE.lossStreak = a < b ? (SAVE.lossStreak || 0) + 1 : a > b ? 0 : (SAVE.lossStreak || 0);   // 연패 횟수 (AI 연패 보호용)
   SAVE.power = Math.max(LEAGUES[lg0].min, SAVE.power + ch);              // 리그 바닥 아래로는 안 떨어짐
   SAVE.maxPower = Math.max(SAVE.maxPower, SAVE.power);
   const earned = Math.max(0, Math.floor(SAVE.maxPower / PALETTE_STEP) - SAVE.palGiven);
@@ -35,6 +36,8 @@ function showOutcome(a, b) {                       // 종료 화면에 통솔력
     h += `<br>🎉 ${LEAGUES[r.promoted].name} 승급!` + (names ? ` ${names}이(가) 팔레트에 나와요` : '');
   }
   if (r.earned) h += `<br>🎁 팔레트 +${r.earned}`;
+  const drops = a > b ? LAB.dropWin : a < b ? LAB.dropLose : LAB.dropDraw;      // 판이 끝나면 물감 방울
+  SAVE.drops = (SAVE.drops || 0) + drops; h += `<br>🧪 물감 방울 +${drops} (페인트 실험실에서 써요)`;
   evalMissions(missionCtx(a, b)).forEach(m => { h += `<br>✅ 미션 완료! ${m.txt} (+${MISSION_GEMS[m.lv - 1]}💎)`; });
   if (S.event) {                                   // 특별 지휘관 보상
     if (S.event.type === 'jackpot') {              // 보석 잭팟: 승패와 상관없이 처치 수 × 보석
