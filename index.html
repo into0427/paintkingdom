@@ -147,7 +147,20 @@
     <div class="tnav"><button class="mid" id="bkOut">📤 백업 코드 만들기</button><button class="mid" id="bkIn">📥 불러오기</button></div>
     <div id="bkHint"></div>
     <div class="plabel" id="sVer"></div>
+    <button class="mid" id="bSim" hidden>🔬 시뮬레이터 (개발용)</button>
     <button class="big" id="sdone2">완료</button>
+  </div>
+
+  <div id="sim" class="scr panel2" hidden>
+    <h2>🔬 시뮬레이터</h2>
+    <select id="simMode" class="simt"><option value="unit">캐릭터별 승률</option><option value="aug">증강별 승률</option><option value="deck">AI 덱 대전표</option><option value="custom">직접 대결 (덱 A vs 덱 B)</option></select>
+    <div class="plabel">판 수 <input id="simN" class="simi" type="number" value="40" min="2" max="2000"> · 교체 코인 <input id="simCoin" class="simi" type="number" value="9" min="1" max="30"></div>
+    <select id="simUnit" class="simt"></select>
+    <div id="simCustom"><input id="simA" class="simt" placeholder="덱 A  예) archer:5@1,2, knight:10"><input id="simB" class="simt" placeholder="덱 B  예) titan:2, knight:20"></div>
+    <div class="tnav"><button class="mid" id="simRun">▶ 실행</button><button class="mid" id="simStop">■ 중지</button></div>
+    <div class="plabel" id="simProg"></div>
+    <pre id="simOut"></pre>
+    <div class="tnav"><button class="mid" id="simCopy">📋 결과 복사</button><button class="mid" id="simBack">◀ 돌아가기</button></div>
   </div>
 
   <div id="profile" class="scr panel2" hidden>

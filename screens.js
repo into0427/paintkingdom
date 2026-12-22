@@ -2,7 +2,7 @@
 // ===== screens.js =====
 // 화면들 — 소환 버튼 줄, 캐릭터 선택, 튜토리얼 글, 홈 화면 글자들.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['screens.js'] = '2026.12-lab';
+FV['screens.js'] = '2026.12-sim';
 
 function ui() {
   $('phase').textContent = S.phase === 'prep' ? '🎨 전투 준비' : S.phase === 'battle' ? '⚔️ 전투 중' : '🏁 종료';
@@ -39,7 +39,7 @@ const DESC = {                                     // 캐릭터 한 줄 설명 (
 function show(name) {                              // 화면 전환: home / select / tutorial / game
   screen = name; if (name === 'home') refreshHome();
   if (name === 'home' || name === 'game') applyColors();            // 이벤트 상대 색은 게임 화면에서만 적용
-  for (const id of ['home', 'select', 'profile', 'palette', 'augscr', 'missions', 'settings', 'tutorial', 'lab']) $(id).hidden = id !== name;
+  for (const id of ['home', 'select', 'profile', 'palette', 'augscr', 'missions', 'settings', 'tutorial', 'lab', 'sim']) $(id).hidden = id !== name;
 }
 
 function buildShop() {                             // 선택한 캐릭터만 소환 버튼으로 만들기
@@ -129,7 +129,7 @@ function refreshHome() {
   $('sPow').textContent = `👑 ${SAVE.power} · ${lg.name}`;
   $('sGem').textContent = `💎 ${SAVE.gems}`;
   $('lfill').style.width = Math.max(0, Math.min(100, (SAVE.power - lg.min) / (nx ? nx.min - lg.min : 100) * 100)) + '%';
-  const toPal = PALETTE_STEP - (SAVE.maxPower % PALETTE_STEP);
+  const toPal = (Math.floor(SAVE.maxPower / PALETTE_STEP) + 1) * PALETTE_STEP - SAVE.power;   // 지금 통솔력에서 다음 팔레트 지점까지 (졌을 때도 정확히)
   $('lmsg').textContent = (nx ? `다음 리그까지 ${nx.min - SAVE.power} · ` : '') + `다음 팔레트까지 ${toPal}`;
   $('palN').textContent = SAVE.palettes ? `(${SAVE.palettes})` : '';
   $('bPal').classList.toggle('glow', SAVE.palettes > 0);
@@ -255,4 +255,158 @@ function initLab() {                                 // 버튼 연결 (main.js�
   $('labcash').onclick = () => labCash(false);
   $('labback').onclick = () => show('home');
   $('lrOk').onclick = () => { $('labreward').hidden = true; buildLab('좋아요! 다음 실험도 해볼까요?', 'good'); labFx('labGems', 'bump', 600); };
+}
+
+/* ====================================================
+   🔬 시뮬레이터 (개발용) — 주소 뒤에 ?dev 를 붙여서 접속하면 설정 화면에 버튼이 나와요
+   게임 엔진 그대로 화면 없이 AI끼리 싸움을 붙여서 승률을 계산해요 (내 세이브 데이터는 건드리지 않아요)
+   조건: 준비 단계에서 놓은 덱만으로 60초 전투 (전투 중 소환·코인 없음), 좌우를 번갈아 가며 진행
+   ==================================================== */
+let simStop = false, simBusy = false;
+
+function simParse(txt) {                            // "archer:5@1,2, knight:10" → { cards, augs }
+  const cards = {}, augs = {};
+  String(txt).replace(/([a-z]+)\s*:\s*(\d+)(?:\s*@\s*([\d,\s]+))?/gi, (m, t, n, a) => {
+    if (!CFG.UNITS[t]) return m;
+    cards[t] = (cards[t] || 0) + Number(n);
+    if (a) augs[t] = a.split(',').map(Number).filter(x => x >= 1 && x <= 5);
+    return m;
+  });
+  return { cards, augs, place: {} };
+}
+
+function simBases() {                               // 비교의 기준이 되는 덱 2개
+  const pool = Object.keys(CFG.UNITS);
+  return [
+    { name: '기사 중심', def: { cards: { knight: 20, archer: 3, launcher: 1 }, place: {}, augs: {} } },
+    { name: '균형 덱', def: Object.assign({ augs: {} }, resolveDeck(DECKS.balanced, pool, CFG.START_COIN)) }
+  ];
+}
+
+function simVariant(base, type, coins, augList) {   // 기준 덱의 기사 일부를 type으로 교체 (같은 코인만큼)
+  const cards = Object.assign({}, base.cards), c = CFG.UNITS[type].cost, kn = cards.knight || 0;
+  let n = Math.max(1, Math.floor(Math.min(coins, kn) / c));
+  if (n * c > kn) n = Math.floor(kn / c);
+  if (n < 1) return null;
+  cards[type] = (cards[type] || 0) + n; cards.knight = kn - n * c;
+  const augs = Object.assign({}, base.augs || {}); if (augList && augList.length) augs[type] = augList;
+  return { cards, place: base.place || {}, augs };
+}
+
+function simGame(A, B, aAsTeam1) {                  // 한 판: A가 1팀(위가 아니라 아래쪽)인지 번갈아 가며
+  newGame(false); S.acc = 1; S.aiPool = Object.keys(CFG.UNITS);
+  const put = (def, flip) => {                      // AI 배치 규칙으로 놓고, 필요하면 1팀 자리로 뒤집기
+    const n0 = S.units.length, m0 = S.moles.length;
+    S.aiAugs = def.augs || {};
+    placeDeck({ cards: Object.assign({}, def.cards), place: def.place || {} }, 1);
+    if (flip) {
+      for (let i = n0; i < S.units.length; i++) { const u = S.units[i]; u.team = 1; u.y = H - u.y; u.wy = u.y; u.face = -Math.PI / 2; }
+      for (let i = m0; i < S.moles.length; i++) { const m = S.moles[i]; m.team = 1; m.y = H - m.y; }
+    }
+  };
+  if (aAsTeam1) { put(A, true); put(B, false); } else { put(B, true); put(A, false); }
+  for (let i = S.units.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.units[i], S.units[j]] = [S.units[j], S.units[i]]; }   // 처리 순서 섞기 (앞쪽에 소환된 팀이 불리한 편향 제거)
+  startBattle();
+  for (let g = 0; S.phase === 'battle' && g < 3000; g++) update(.05);
+  let a = 0, b = 0; for (const t of S.owner) { if (t === 1) a++; else if (t === 2) b++; }
+  const tot = S.owner.length, sa = (aAsTeam1 ? a : b) / tot, sb = (aAsTeam1 ? b : a) / tot;
+  return { w: sa > sb ? 1 : sa < sb ? 0 : .5, sa, sb };
+}
+
+const simPct = (w, g) => { const p = g ? w / g : 0, ci = g ? 1.96 * Math.sqrt(p * (1 - p) / g) * 100 : 0; return `${(p * 100).toFixed(1).padStart(5)}% ±${ci.toFixed(1)}`; };
+
+async function simExec(jobs) {                      // 작업 목록을 하나씩 실행 (화면이 멈추지 않게 틈틈이 쉬어요)
+  const total = jobs.reduce((s, j) => s + j.n, 0), t0 = performance.now(); let done = 0;
+  for (const j of jobs) {
+    for (let i = 0; i < j.n; i++) {
+      if (simStop) return false;
+      const r = simGame(j.A, j.B, i % 2 === 0);
+      j.res.g++; j.res.w += r.w; j.res.sa += r.sa; j.res.sb += r.sb; done++;
+      const el = (performance.now() - t0) / 1000, eta = el / done * (total - done);
+      $('simProg').textContent = `진행 ${done}/${total}판 · 남은 시간 약 ${Math.ceil(eta)}초`;
+      await new Promise(r => setTimeout(r, 0));
+    }
+  }
+  return true;
+}
+
+const simRes = () => ({ g: 0, w: 0, sa: 0, sb: 0 });
+
+async function simRunAll() {
+  if (simBusy) return;
+  simBusy = true; simStop = false;
+  const mode = $('simMode').value, N = Math.max(2, Math.min(2000, Number($('simN').value) || 40)), coins = Math.max(1, Number($('simCoin').value) || 9);
+  const saved = { end: endBattle, pick: pickCommander, prep: aiPrep, inc: CFG.INCOME_STEPS, fx: FX.level, save: JSON.stringify(SAVE) };
+  endBattle = () => { S.phase = 'over'; };          // 결과 화면·저장 없이 끝나게
+  pickCommander = () => ({ id: 'sim', name: '시뮬', style: '', decks: [], min: 0, need: [] });
+  aiPrep = () => {};
+  CFG.INCOME_STEPS = [[0, 1e9]]; FX.level = 0;      // 전투 중 코인 없음, 이펙트 끄기(빠르게)
+  $('simRun').disabled = true; $('simOut').textContent = ''; let out = '';
+  try {
+    const bases = simBases(), half = Math.max(1, Math.round(N / bases.length)), hdr = `조건: 준비 덱만으로 60초 전투, 좌우 번갈아 진행. 기준 덱 = ${bases.map(b => b.name).join(' / ')}\n교체 코인 ${coins} (기준 덱의 기사를 같은 코인만큼 바꿔 넣음)\n`;
+    if (mode === 'unit') {
+      const jobs = [], grp = {}, types = Object.keys(CFG.UNITS).filter(k => k !== 'knight' && k !== 'gate');
+      for (const k of types) { grp[k] = simRes(); for (const b of bases) { const A = simVariant(b.def, k, coins); if (A) jobs.push({ A, B: b.def, n: half, res: grp[k] }); } }
+      const ok = await simExec(jobs);
+      const rows = types.filter(k => grp[k].g).sort((a, b) => grp[b].w / grp[b].g - grp[a].w / grp[a].g);
+      out = hdr + `\n[캐릭터별 승률] 그 캐릭터를 넣은 덱 vs 기준 덱 (50% = 기사와 같은 값어치, 높을수록 강함)${ok ? '' : '  ※ 중지됨(일부만)'}\n\n`;
+      rows.forEach((k, i) => { out += `${String(i + 1).padStart(2)}. ${CFG.UNITS[k].name.padEnd(8, '　')} ${simPct(grp[k].w, grp[k].g)}  점유율차 ${((grp[k].sa - grp[k].sb) / grp[k].g * 100).toFixed(1).padStart(5)}%p  (${grp[k].g}판)\n`; });
+    } else if (mode === 'aug') {
+      const sel = $('simUnit').value, types = sel === 'ALL' ? Object.keys(CFG.UNITS).filter(k => k !== 'knight' && k !== 'gate') : [sel], jobs = [], tab = {};
+      for (const k of types) {
+        tab[k] = [];
+        for (let a = 1; a <= 6; a++) {              // 1~5번 증강 각각 + 전부(6)
+          const list = a <= 5 ? [a] : [1, 2, 3, 4, 5], res = simRes(); tab[k].push({ a, res });
+          for (const b of bases) { const A = simVariant(b.def, k, coins, list), B = simVariant(b.def, k, coins, []); if (A && B) jobs.push({ A, B, n: Math.max(1, Math.round(half)), res }); }
+        }
+      }
+      const ok = await simExec(jobs);
+      out = hdr + `\n[증강별 승률] 증강을 단 덱 vs 같은 덱(증강 없음). 50% = 효과 없음${ok ? '' : '  ※ 중지됨(일부만)'}\n효율 = (승률-50) ÷ 가격 × 100  (보석 100개당 오르는 승률 %p)\n`;
+      for (const k of types) {
+        out += `\n■ ${CFG.UNITS[k].name}\n`;
+        for (const { a, res } of tab[k]) {
+          if (!res.g) continue;
+          const p = res.w / res.g * 100, price = a <= 5 ? AUG_PRICE[a - 1] : AUG_PRICE.reduce((s, x) => s + x, 0), nm = a <= 5 ? (AUG[k] && AUG[k][a - 1] ? AUG[k][a - 1][0] : '') : '전부(1~5)';
+          out += `  증강${a <= 5 ? a : '★'} ${nm.padEnd(8, '　')} ${simPct(res.w, res.g)}  가격 ${String(price).padStart(4)}  효율 ${((p - 50) / price * 100).toFixed(1).padStart(6)}\n`;
+        }
+      }
+    } else if (mode === 'deck') {
+      const pool = Object.keys(CFG.UNITS), keys = Object.keys(DECKS).filter(k => DECKS[k].cards), decks = {}, jobs = [], pair = {}, grp = {};
+      keys.forEach(k => { decks[k] = Object.assign({ augs: {} }, resolveDeck(DECKS[k], pool, CFG.START_COIN)); grp[k] = simRes(); });
+      for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) {
+        const res = simRes(); pair[keys[i] + '|' + keys[j]] = res;
+        jobs.push({ A: decks[keys[i]], B: decks[keys[j]], n: Math.max(2, Math.round(N / 4)), res });
+      }
+      const ok = await simExec(jobs);
+      const worst = {};
+      for (const key in pair) { const [a, b] = key.split('|'), r = pair[key]; if (!r.g) continue; grp[a].g += r.g; grp[a].w += r.w; grp[b].g += r.g; grp[b].w += r.g - r.w;
+        const pa = r.w / r.g, pb = 1 - pa; if (!worst[a] || pa < worst[a][1]) worst[a] = [b, pa]; if (!worst[b] || pb < worst[b][1]) worst[b] = [a, pb]; }
+      const rows = keys.filter(k => grp[k].g).sort((a, b) => grp[b].w / grp[b].g - grp[a].w / grp[a].g);
+      out = `조건: 준비 덱만으로 60초 전투, 좌우 번갈아 진행, 덱은 코인 ${CFG.START_COIN}\n` + `\n[AI 덱 대전표] 모든 덱끼리 총당 ${Math.max(2, Math.round(N / 4))}판${ok ? '' : '  ※ 중지됨(일부만)'}\n\n`;
+      rows.forEach((k, i) => { const w = worst[k]; out += `${String(i + 1).padStart(2)}. ${DECKS[k].name.padEnd(8, '　')} ${simPct(grp[k].w, grp[k].g)}   가장 불리: ${w ? DECKS[w[0]].name + ' (' + (w[1] * 100).toFixed(0) + '%)' : '-'}\n`; });
+    } else {
+      const A = simParse($('simA').value), B = simParse($('simB').value);
+      if (!Object.keys(A.cards).length || !Object.keys(B.cards).length) { out = '덱 A와 덱 B를 입력하세요.\n형식: 캐릭터키:장수@증강번호  예) archer:5@1,2, knight:10\n캐릭터 키: ' + Object.keys(CFG.UNITS).join(', '); }
+      else {
+        const res = simRes(), ok = await simExec([{ A, B, n: N, res }]);
+        const cost = d => Object.keys(d.cards).reduce((s, k) => s + d.cards[k] * CFG.UNITS[k].cost, 0);
+        out = `[직접 대결] 좌우 번갈아 ${res.g}판${ok ? '' : '  ※ 중지됨(일부만)'}\n덱 A (${cost(A)}코인): ${$('simA').value}\n덱 B (${cost(B)}코인): ${$('simB').value}\n\n덱 A 승률 ${simPct(res.w, res.g)}\n평균 점유율  A ${(res.sa / res.g * 100).toFixed(1)}%  ·  B ${(res.sb / res.g * 100).toFixed(1)}%\n`;
+      }
+    }
+  } catch (e) { out += '\n오류: ' + (e && e.message || e); console.error(e); }
+  endBattle = saved.end; pickCommander = saved.pick; aiPrep = saved.prep; CFG.INCOME_STEPS = saved.inc; FX.level = saved.fx;
+  S = null; Object.keys(SAVE).forEach(k => delete SAVE[k]); Object.assign(SAVE, JSON.parse(saved.save));   // 내 세이브는 그대로
+  $('simOut').textContent = out; $('simProg').textContent = simStop ? '중지됨' : '완료!'; $('simRun').disabled = false; simBusy = false;
+}
+
+function initSim() {
+  if (/[?&]dev\b/.test(location.search)) $('bSim').hidden = false;
+  const sel = $('simUnit'); sel.innerHTML = '<option value="ALL">전체 캐릭터</option>' + Object.keys(CFG.UNITS).filter(k => k !== 'knight' && k !== 'gate').map(k => `<option value="${k}">${CFG.UNITS[k].name} (${k})</option>`).join('');
+  const sync = () => { const m = $('simMode').value; $('simUnit').hidden = m !== 'aug'; $('simCustom').hidden = m !== 'custom'; };
+  $('simMode').onchange = sync; sync();
+  $('bSim').onclick = () => { $('simOut').textContent = '모드를 고르고 ▶ 실행을 누르세요.\n\n• 캐릭터별 승률: 기준 덱의 기사 일부를 그 캐릭터로 바꿨을 때 이기는 비율\n• 증강별 승률: 증강을 단 덱 vs 증강 없는 같은 덱, 가격 대비 효율까지\n• AI 덱 대전표: 지휘관 덱끼리 총당 대결\n• 직접 대결: 내가 짠 덱 A vs B\n\n※ 전투 중 소환·코인이 없는 준비 덱 대결이라 천상의 문 같은 전투 중 효과는 반영되지 않아요.'; $('simProg').textContent = ''; show('sim'); };
+  $('simRun').onclick = simRunAll;
+  $('simStop').onclick = () => { simStop = true; };
+  $('simBack').onclick = () => { if (!simBusy) show('settings'); };
+  $('simCopy').onclick = () => { const t = $('simOut').textContent; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => { $('simProg').textContent = '복사했어요!'; }); else { const r = document.createRange(); r.selectNodeContents($('simOut')); const g = getSelection(); g.removeAllRanges(); g.addRange(r); } };
 }
