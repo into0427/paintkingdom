@@ -2,7 +2,7 @@
 // ===== battle.js =====
 // 전투 계산 — 소환, 피해, 캐릭터별 행동(기사·궁수·런처 등), 투사체, 게임 시작/종료.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['battle.js'] = '2026.12-mission';
+FV['battle.js'] = '2026.12-balance';
 
 function newGame(real) {
   S = { phase: 'prep', t: CFG.PREP, coin: [CFG.START_COIN, CFG.START_COIN],
@@ -393,6 +393,8 @@ function stepShots(dt) {
       if (d <= st + s.tgt.d.r * .6) {
         if (s.tgt.hp > 0) hurt(s.tgt, s.dmg, true, s.src);
         const D = s.d || CFG.UNITS.witch;
+        if (s.src && s.src.au && s.src.au.includes(5))     // 5증강 공평한 저주: 터진 곳 주변의 다른 적들도 20 범위 피해
+          for (const o of S.units) if (o.team !== s.team && o !== s.tgt && o.hp > 0 && Math.hypot(o.x - s.tx, o.y - s.ty) <= D.zone + o.d.r) hurt(o, 20, true, s.src);
         paint(s.tx, s.ty, D.zone, s.team);
         S.zones.push({ x: s.tx, y: s.ty, r: D.zone, team: s.team, t: D.zoneTime, amp: s.amp || 0 });
         S.fx.push({ x: s.tx, y: s.ty, t: 0, team: s.team, r: D.zone * .5 });
@@ -434,8 +436,8 @@ function stepShots(dt) {
       s.x = s.sx + (s.tx - s.sx) * t; s.y = s.sy + (s.ty - s.sy) * t; s.z = Math.sin(Math.PI * t) * 50;
       if (s.t >= 1) {
         boomAt(s.tx, s.ty, s.team, s.d || CFG.UNITS.launcher, s.dmg, s.src, 1);
-        if (s.rocket) spawn(s.team, 'minion', s.tx, s.ty, true);                       // 로켓 배송: 졸병 소환
-        if (s.chain2) S.timers.push({ t: .4, fn: () => boomAt(s.tx, s.ty, s.team, s.d || CFG.UNITS.launcher, s.dmg, s.src, .5) });   // 연쇄 폭발
+        if (s.rocket && s.src && (s.src.rocketN || 0) < 13) { s.src.rocketN = (s.src.rocketN || 0) + 1; spawn(s.team, 'minion', s.tx, s.ty, true); }   // 로켓 배송: 런처 한 대당 최대 13명                       // 로켓 배송: 졸병 소환
+        if (s.chain2) S.timers.push({ t: .6, fn: () => boomAt(s.tx, s.ty, s.team, s.d || CFG.UNITS.launcher, s.dmg, s.src, .75) });   // 연쇄 폭발
         s.dead = true;
       }
     }
@@ -487,7 +489,7 @@ const EXTRA = (() => {                             // 소환 카드가 아닌 �
           egg: { name: '알', icon: '🥚', cost: 0, hp: 1, atk: 0, spd: 0, rate: 0, range: 0, r: 6, ai: 'egg', nobar: true } };
 })();
 
-function endRoll(u) { u.rs = 'cool'; u.cd = u.d.cool; if (u.au && u.au.includes(4)) u.shield = Math.min(u.shMax, u.shield + 50); }   // 재충전
+function endRoll(u) { u.rs = 'cool'; u.cd = u.d.cool; if (u.au && u.au.includes(4)) u.shield = Math.min(u.shMax, u.shield + 120); }   // 재충전
 
 function titanGuard() {                            // 타이탄 아군 보호: 전투 시작 때 타이탄 한 마리당 후방 아군 최대 4명에게 1회 방어 쉴드
   for (const t of S.units) {
@@ -562,16 +564,16 @@ function ship(u, dt) {                             // 해적선: 무지성으로
     if (dd > D.r + t.d.r + 3) continue;
     const k = PIRATE.push * dt * (t.type === 'titan' ? .5 : 1) / dd; t.x += dx * k; t.y += dy * k;
   }
-  if (A(5)) {                                      // 해적 깃발: 지나간 길 위에서 아군이 빨라짐
+  if (A(4)) {                                      // 해적 깃발: 지나간 길 위에서 아군이 빨라짐
     u.padT = (u.padT || 0) - dt;
-    if (u.padT <= 0) { u.padT = .25; (S.pads = S.pads || []).push({ x: u.x, y: u.y, r: 16, t: PIRATE.flagTime, team: u.team }); }
+    if (u.padT <= 0) { u.padT = .25; (S.pads = S.pads || []).push({ x: u.x, y: u.y, r: 22, t: PIRATE.flagTime, team: u.team }); }
   }
   if (u.team === 1 ? u.y <= 34 : u.y >= H - 34) { u.landed = true; u.hp = 0; }      // 도착: 배가 해체되며 해적이 상륙
 }
 
 function shipCrew(u) {
   if (u.clone) return;                              // 복제체는 해적을 못 데려와요                             // 해적선이 부서지거나 도착하면 해적이 그 자리에 상륙
-  const au = u.au || [], n = au.includes(4) ? 3 : 2, mods = au.includes(3) ? { hp: 1.3, atk: 1.3 } : undefined;
+  const au = u.au || [], n = au.includes(5) ? 3 : 2, mods = au.includes(3) ? { hp: 1.3, atk: 1.3 } : undefined;
   for (let i = 0; i < n; i++) spawn(u.team, 'pirate', u.x + (i - (n - 1) / 2) * 14, u.y, true, mods);
   if (u.team === 1) S.stats.crew += n;
   S.fx.push({ x: u.x, y: u.y, t: 0, team: u.team, r: 22 });
@@ -742,7 +744,7 @@ function castBless(u, A) {                          // 근처에서 아군이 �
   }
   if (!best || bn < 2) return false;
   if (u.team === 1) S.stats.blessCast++;
-  S.blessZ.push({ x: best.x, y: best.y, r: R, t: D.bzone, max: D.bzone, team: u.team, spd: D.bspd, bonus: D.bonus * (A(3) ? 1.5 : 1), every: A(5) ? 2 : D.every, heal: A(4) ? D.bheal : 0 });
+  S.blessZ.push({ x: best.x, y: best.y, r: R, t: D.bzone, max: D.bzone, team: u.team, spd: D.bspd, bonus: D.bonus * (A(3) ? 1.5 : 1), every: A(4) ? 2 : D.every, heal: A(5) ? D.bheal : 0 });
   S.fx.push({ x: best.x, y: best.y, t: 0, team: u.team, r: R * .7, life: .6, shock: true });
   burst(best.x, best.y, ['#fde047', '#ffffff', '#fef3c7'], 14, 90, 2.6, .8, 60);
   return true;
