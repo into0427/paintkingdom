@@ -2,7 +2,7 @@
 // ===== draw.js =====
 // 게임 화면 그리기 — 캐릭터 그림, 페인트 칠, 금속 광택, 이펙트.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['draw.js'] = '2026.12-gate';
+FV['draw.js'] = '2026.12-uw2';
 
 function renderPaint() {
   const d = img.data, o = S.owner, sh = SHINE.on, sw0 = (clock * 38) % (GW + GH * .6 + 60) - 30, tk = Math.floor(clock * 7) * 40503, jp = !!(S && S.event && S.event.type === 'jackpot' && screen === 'game');
@@ -200,6 +200,10 @@ function drawUnit(u) {
   else if (u.type === 'witch') drawWitch(u, c);
   else if (u.type === 'angel') drawAngel(u, c);
   else if (u.type === 'gate') drawGate(u, c);
+  else if (u.type === 'undead') drawUndead(u, c);
+  else if (u.type === 'ghost') drawGhost(u, c);
+  else if (u.type === 'reaper') drawReaper(u, c);
+  else if (u.type === 'crow') drawCrow(u, c);
   else if (u.type === 'mage') drawMage(u, c);
   else if (u.type === 'castle') drawCastle(u, c);
   else if (u.type === 'arma') drawArma(u, c);
@@ -245,6 +249,7 @@ function drawUnit(u) {
     ctx.globalAlpha = .3; ctx.fillStyle = '#7dd3fc'; ctx.beginPath(); ctx.arc(x, y, r + 6, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
   }
+  if (u.burn) drawBurn(x, y, r);                   // 지옥불 화상 표시
   if (u.cursed) { ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.stroke(); }   // 저주 표시
   if (u.stun > 0) {                                // 경직 표시 (머리 위에 빙글빙글)
     ctx.fillStyle = '#facc15';
@@ -296,6 +301,7 @@ function draw() {
   for (const h of S.holes || []) drawHole(h);       // 블랙홀 (환경 오브젝트)
   drawMoles();                                      // 두더지·흙먼지
   drawBless();                                      // 엔젤의 가호 장판
+  drawGraves();                                     // 언데드의 무덤
   for (const u of list) drawUnit(u);
 
   for (const s of S.shots) {
@@ -332,6 +338,40 @@ function draw() {
     if (f.spark) {                                  // 광선 총구 섬광 / 맞은 자리 불꽃
       ctx.strokeStyle = '#e0fbff'; ctx.lineWidth = 2;
       for (let k = 0; k < 6; k++) { const a = k * TAU / 6 + f.t * 4, q = f.r * (.4 + f.t * 3); ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * q * .5, f.y + Math.sin(a) * q * .5); ctx.lineTo(f.x + Math.cos(a) * q, f.y + Math.sin(a) * q); ctx.stroke(); }
+    } else if (f.hell) {                                // 리퍼의 지옥불: 지면의 마법진 → 겹겹이 일렁이는 푸른 불기둥 → 사방으로 번지는 불꽃
+      const T = f.t, tele = .38, R = f.r + 16;
+      if (T < tele + .3) {                              // 마법진 (착탄 직전까지 선명, 이후 사라짐)
+        const a = Math.min(1, T / .1) * (T > tele ? Math.max(0, 1 - (T - tele) / .3) : 1);
+        ctx.save(); ctx.translate(f.x, f.y); ctx.scale(1, .5);
+        ctx.globalAlpha = a * .28; ctx.fillStyle = '#2f5bff'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a; ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
+        ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R * .68, 0, TAU); ctx.stroke();
+        ctx.rotate(T * 3.2); ctx.lineWidth = 2.2;
+        for (let i = 0; i < 6; i++) { const an = i * TAU / 6; ctx.beginPath(); ctx.moveTo(Math.cos(an) * R * .68, Math.sin(an) * R * .68); ctx.lineTo(Math.cos(an + .5) * R, Math.sin(an + .5) * R); ctx.lineTo(Math.cos(an + 1) * R * .68, Math.sin(an + 1) * R * .68); ctx.stroke(); }
+        ctx.restore();
+      }
+      if (T > tele - .1) {                              // 불기둥
+        const q = (T - (tele - .1)) / .6, w = f.r * 1.5 + 10, hgt = 230, al = q < .15 ? q / .15 : Math.max(0, 1 - (q - .15) / .85);
+        const col = (wd, c1, c2, am) => {
+          const gr = ctx.createLinearGradient(0, f.y - hgt, 0, f.y); gr.addColorStop(0, 'rgba(40,70,255,0)'); gr.addColorStop(.5, c1); gr.addColorStop(1, c2);
+          ctx.globalAlpha = al * am; ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(f.x - wd, f.y);
+          for (let i = 0; i <= 8; i++) { const p = i / 8; ctx.lineTo(f.x - wd * (1 - p * .5) + Math.sin(clock * 30 + i * 1.7) * 3.5, f.y - hgt * p); }
+          for (let i = 8; i >= 0; i--) { const p = i / 8; ctx.lineTo(f.x + wd * (1 - p * .5) + Math.sin(clock * 27 + i * 2.1) * 3.5, f.y - hgt * p); }
+          ctx.closePath(); ctx.fill();
+        };
+        col(w, 'rgba(50,90,255,.75)', 'rgba(90,150,255,.95)', 1); col(w * .62, 'rgba(90,200,255,.85)', 'rgba(190,240,255,.95)', 1); col(w * .3, 'rgba(230,250,255,.9)', 'rgba(255,255,255,1)', 1);
+        const gl = ctx.createRadialGradient(f.x, f.y, 2, f.x, f.y, R * 1.9); gl.addColorStop(0, 'rgba(170,230,255,.85)'); gl.addColorStop(1, 'rgba(60,110,255,0)');
+        ctx.globalAlpha = al; ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(f.x, f.y, R * 1.9, 0, TAU); ctx.fill();                       // 번지는 푸른 불빛
+      }
+      if (T > tele) {                                   // 착탄: 사방으로 퍼지는 불꽃 혀
+        const g = Math.min(1, (T - tele) / .16), fade = Math.max(0, 1 - (T - tele) / .5);
+        for (let i = 0; i < 8; i++) {
+          const an = i * TAU / 8 + .3, len = (16 + 26 * g) * (i % 2 ? .8 : 1);
+          ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(an); ctx.globalAlpha = fade * .9; ctx.fillStyle = i % 2 ? 'rgba(120,210,255,.95)' : 'rgba(70,110,255,.95)';
+          ctx.beginPath(); ctx.moveTo(4, -4); ctx.quadraticCurveTo(len * .6, -7, len, 0); ctx.quadraticCurveTo(len * .6, 7, 4, 4); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+      }
+      ctx.globalAlpha = 1;
     } else if (f.gateBeam) {                            // 문에서 소환될 때: 하늘에서 내려오는 빛기둥과 바닥 고리
       const k = f.t / f.life, w = f.r * (1.1 - k * .8), fa = ctx.globalAlpha;
       const gr = ctx.createLinearGradient(0, f.y - 90, 0, f.y);
@@ -686,4 +726,108 @@ function drawGate(u, c) {
   ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.strokeStyle = 'rgba(30,41,59,.5)'; ctx.lineWidth = 1;   // 바닥 구름
   [[-13, r + 1, 6.5], [-4, r + 4, 7.5], [7, r + 2, 7], [15, r, 5]].forEach(([dx, dy, rr], i) => { ctx.beginPath(); ctx.arc(x + dx, y + dy + Math.sin(clock * 2 + i) * 1, rr, 0, TAU); ctx.fill(); });
   if (FX.level && S && S.parts && S.phase === 'battle' && Math.random() < .08) S.parts.push({ x: x + (Math.random() - .5) * r * 1.4, y: y + r - 4, vx: 0, vy: -26, r: 1.8, c: Math.random() < .5 ? '#fde047' : '#fff', life: .9, max: .9, g: -10 });   // 피어오르는 빛 알갱이
+}
+
+/* ---------- 언더월드 리그 ---------- */
+function drawUndead(u, c) {                         // 초췌한 기사: 찌그러진 투구, 부러진 깃털, 금이 간 칼, 슬픈 얼굴
+  const x = u.x, y = u.y + Math.sin(clock * 3 + (u.seed || 0)) * .7, r = u.d.r;
+  ctx.fillStyle = '#4b5563'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.5;                  // 너덜너덜한 천
+  ctx.beginPath(); for (let i = 0; i < 3; i++) { const bx = x - 7 + i * 7; ctx.moveTo(bx - 3, y + r - 3); ctx.lineTo(bx, y + r + 5 + (i % 2) * 2); ctx.lineTo(bx + 3, y + r - 3); } ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 2; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(70,90,70,.42)'; ctx.beginPath(); ctx.arc(x, y, r - 1, 0, TAU); ctx.fill();   // 창백한 회녹색 기운
+  ctx.fillStyle = '#6b7280'; ctx.beginPath(); ctx.arc(x, y - 1, r + 1, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();   // 헤진 투구
+  ctx.fillStyle = '#374151'; ctx.beginPath(); ctx.ellipse(x - 4, y - r + 3, 3.2, 2, -.4, 0, TAU); ctx.fill();     // 찌그러진 자국
+  ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x + 2, y - r); ctx.lineTo(x + 4.5, y - r + 4); ctx.lineTo(x + 1.5, y - r + 7); ctx.stroke();   // 금
+  ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y - r - 1); ctx.quadraticCurveTo(x - 6, y - r - 9, x - 10, y - r - 3); ctx.stroke();   // 부러진 깃털
+  ctx.beginPath(); ctx.moveTo(x + 1, y - r - 1); ctx.quadraticCurveTo(x + 3, y - r - 8, x + 7, y - r - 6); ctx.stroke();
+  ctx.fillStyle = '#111'; [-3.5, 3.5].forEach(o => { ctx.beginPath(); ctx.ellipse(x + o, y + 3, 1.5, 2, 0, 0, TAU); ctx.fill(); });   // 축 처진 눈
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x - 2, y + 1.5); ctx.moveTo(x + 7, y); ctx.lineTo(x + 2, y + 1.5); ctx.stroke();   // 처진 눈썹
+  ctx.beginPath(); ctx.arc(x, y + 10, 3, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();                       // 시무룩한 입
+  ctx.fillStyle = '#7dd3fc'; ctx.beginPath(); ctx.arc(x + 5.5, y + 6, 1.3, 0, TAU); ctx.fill();            // 눈물 한 방울
+  ctx.strokeStyle = '#9ca3af'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + r - 1, y + 3); ctx.lineTo(x + r + 5, y - 4); ctx.stroke();      // 부러진 칼
+  ctx.strokeStyle = '#6b7280'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + r + 6.5, y - 5.5); ctx.lineTo(x + r + 8.5, y - 8); ctx.stroke();
+  ctx.strokeStyle = '#92400e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + r - 3, y + 5); ctx.lineTo(x + r + 1, y + 1); ctx.stroke();
+}
+
+function drawGhost(u, c) {                          // 잉크 유령: 흐물흐물한 몸, 하얗게 빛나는 눈, 화난 표정, 낫
+  const x = u.x, y = u.y + Math.sin(clock * 5 + (u.seed || 0)) * 1.6, r = u.d.r, hid = isHidden(u), mine = u.team === 1;
+  ctx.save(); ctx.translate(x, y); ctx.scale(.84, .84); ctx.translate(-x, -y);   // 언데드와 비슷한 크기로
+  ctx.globalAlpha = hid ? (mine ? .5 : .15) : (u.second ? .72 : 1);                           // 은신: 내 유령은 반투명, 상대에겐 거의 안 보여요
+  ctx.shadowColor = '#bfe0ff'; ctx.shadowBlur = hid ? 4 : 15;
+  ctx.fillStyle = c; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y - 2, r + 1, Math.PI, 0); ctx.lineTo(x + r + 1, y + r + 3);
+  for (let i = 0; i < 4; i++) ctx.lineTo(x + r + 1 - (i + .5) * (r * 2 + 2) / 4, y + r + 3 + (i % 2 ? -4 : 3) + Math.sin(clock * 6 + i) * 1.5);
+  ctx.lineTo(x - r - 1, y + r + 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(20,20,60,.5)'; ctx.beginPath(); ctx.arc(x, y - 2, r, 0, TAU); ctx.fill();   // 잉크처럼 어두운 몸
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x - 4, y + r + 6, 1.8, 0, TAU); ctx.arc(x + 5, y + r + 8, 1.4, 0, TAU); ctx.fill();   // 뚝뚝 떨어지는 잉크
+  if (u.second) { ctx.strokeStyle = '#e8ecff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x - 1, y - r); ctx.lineTo(x + 2, y - 3); ctx.lineTo(x - 2, y + 2); ctx.stroke(); }   // 금 간 모습 (두 번째 부활)
+  ctx.shadowColor = '#fff'; ctx.shadowBlur = 9; ctx.fillStyle = '#fff';
+  [-4, 4].forEach(o => { ctx.beginPath(); ctx.ellipse(x + o, y - 2, 2.4, 3.3, o * .09, 0, TAU); ctx.fill(); });                   // 하얗게 빛나는 눈
+  ctx.shadowBlur = 0; ctx.strokeStyle = '#0b0b1a'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(x - 8, y - 8); ctx.lineTo(x - 2, y - 5); ctx.moveTo(x + 8, y - 8); ctx.lineTo(x + 2, y - 5); ctx.stroke();   // 화난 눈썹
+  ctx.beginPath(); ctx.arc(x, y + 7, 3, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();                                         // 화난 입
+  ctx.strokeStyle = '#7c8cff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x + r + 2, y + r + 3); ctx.lineTo(x + r + 9, y - r - 7); ctx.stroke();   // 낫 자루
+  ctx.fillStyle = '#dbe6ff'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.5; ctx.beginPath();                                  // 낫 날
+  ctx.moveTo(x + r + 9, y - r - 7); ctx.quadraticCurveTo(x + r + 1, y - r - 15, x - 4, y - r - 5); ctx.quadraticCurveTo(x + r, y - r - 9, x + r + 9, y - r - 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawReaper(u, c) {                         // 사신: 검은 후드, 거대한 낫, 붉게 빛나는 눈
+  const x = u.x, y = u.y + Math.sin(clock * 2.5 + (u.seed || 0)) * 2, r = u.d.r;
+  ctx.fillStyle = 'rgba(30,20,80,.28)'; ctx.beginPath(); ctx.ellipse(x, y + r + 6, r + 5, 5, 0, 0, TAU); ctx.fill();
+  ctx.shadowColor = '#3b6bff'; ctx.shadowBlur = 12; ctx.fillStyle = '#14122b'; ctx.strokeStyle = '#05040f'; ctx.lineWidth = 2;   // 망토
+  ctx.beginPath(); ctx.moveTo(x - r + 1, y - 3); ctx.quadraticCurveTo(x - r - 5, y + r - 2, x - r - 2, y + r + 8);
+  for (let i = 1; i <= 5; i++) ctx.lineTo(x - r - 2 + i * (r * 2 + 4) / 5, y + r + 4 + (i % 2 ? 6 : 0) + Math.sin(clock * 4 + i) * 1.5);
+  ctx.quadraticCurveTo(x + r + 5, y + r - 2, x + r - 1, y - 3); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.fillStyle = c; ctx.globalAlpha = .75; ctx.fillRect(x - r + 3, y + 3, r * 2 - 6, 3); ctx.globalAlpha = 1;               // 팀 색 허리띠
+  ctx.fillStyle = '#1b1838'; ctx.beginPath(); ctx.arc(x, y - 5, r - 2, 0, TAU); ctx.fill(); ctx.stroke();                   // 후드
+  ctx.beginPath(); ctx.moveTo(x - 7, y - r + 1); ctx.lineTo(x, y - r - 9); ctx.lineTo(x + 7, y - r + 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, y - 4, r - 5, r - 6, 0, 0, TAU); ctx.fill();                       // 어둠 속 얼굴
+  ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = 10; ctx.fillStyle = '#ff3b3b';                                              // 붉게 빛나는 눈
+  [-4, 4].forEach(o => { ctx.beginPath(); ctx.ellipse(x + o, y - 5, 2.2, 1.6, o * .12, 0, TAU); ctx.fill(); });
+  ctx.shadowBlur = 0;
+  const sw = u.cd > u.d.rate - .3 ? -.5 : 0;                                                                                // 공격할 때 낫을 휘둘러요
+  ctx.save(); ctx.translate(x + r + 4, y + r + 6); ctx.rotate(sw);
+  ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(6, -r * 2 - 18); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.fillStyle = '#cfd8ff'; ctx.strokeStyle = '#05040f'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(6, -r * 2 - 18); ctx.quadraticCurveTo(-2, -r * 2 - 28, -r - 8, -r * 2 - 14); ctx.quadraticCurveTo(-2, -r * 2 - 21, 8, -r * 2 - 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  if (FX.level && S && S.parts && S.phase === 'battle' && Math.random() < .05) S.parts.push({ x: x + (Math.random() - .5) * r, y: y - r, vx: 0, vy: -24, r: 2, c: '#7be0ff', life: .8, max: .8, g: -10 });   // 떠오르는 영혼 불꽃
+}
+
+function drawCrow(u, c) {                           // 까마귀: 작고 빠른 검은 새
+  const x = u.x, y = u.y, fl = Math.sin(clock * 22 + (u.seed || 0)), dir = u.team === 1 ? -1 : 1;
+  ctx.fillStyle = '#262640'; ctx.strokeStyle = '#05040f'; ctx.lineWidth = 1.2;
+  for (const sg of [-1, 1]) { ctx.beginPath(); ctx.ellipse(x + sg * 7, y - 1, 6, 2.8, sg * (.55 + fl * .5), 0, TAU); ctx.fill(); ctx.stroke(); }
+  ctx.fillStyle = '#1b1b2e'; ctx.beginPath(); ctx.ellipse(x, y, 5.5, 6, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + 1, 5, .3, Math.PI - .3); ctx.stroke();                 // 팀 색 띠
+  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.moveTo(x - 2, y + dir * 5); ctx.lineTo(x, y + dir * 10); ctx.lineTo(x + 2, y + dir * 5); ctx.closePath(); ctx.fill();   // 부리
+  ctx.fillStyle = '#ff4d4d'; ctx.beginPath(); ctx.arc(x - 2, y + dir * 2, 1.1, 0, TAU); ctx.arc(x + 2, y + dir * 2, 1.1, 0, TAU); ctx.fill();
+}
+
+function drawBurn(x, y, r) {                        // 몸 전체가 푸르게 일렁이며 타오르는 화상 표시 (눈에 확 띄게)
+  ctx.save();
+  ctx.shadowColor = '#5aa0ff'; ctx.shadowBlur = 14;
+  ctx.globalAlpha = .3 + Math.sin(clock * 14) * .1; ctx.fillStyle = '#4a8bff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();            // 몸이 푸르게 일렁임
+  ctx.globalAlpha = .6 + Math.sin(clock * 12) * .2; ctx.strokeStyle = '#8fd0ff'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.stroke();   // 푸른 불길 테두리
+  ctx.globalAlpha = 1;
+  for (let i = 0; i < 5; i++) {
+    const a = clock * 5 + i * TAU / 5, fx = x + Math.cos(a) * r * .9, fy = y + Math.sin(a) * r * .5 - r * .2, h = 13 + Math.sin(clock * 20 + i * 2) * 3.5;
+    ctx.fillStyle = 'rgba(70,120,255,.92)'; ctx.beginPath(); ctx.moveTo(fx - 4, fy); ctx.quadraticCurveTo(fx - 4, fy - h * .6, fx, fy - h); ctx.quadraticCurveTo(fx + 4, fy - h * .6, fx + 4, fy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(190,235,255,.95)'; ctx.beginPath(); ctx.moveTo(fx - 2, fy); ctx.quadraticCurveTo(fx - 2, fy - h * .45, fx, fy - h * .7); ctx.quadraticCurveTo(fx + 2, fy - h * .45, fx + 2, fy); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGraves() {                             // 언데드의 무덤: 검이 꽂힌 작은 무덤 + 부활까지 남은 시간
+  for (const g of S.graves || []) {
+    const k = 1 - Math.max(0, g.t) / g.max, soon = g.t < 1;
+    if (soon) { ctx.globalAlpha = .25 + Math.sin(clock * 16) * .1; ctx.fillStyle = '#8aa0ff'; ctx.beginPath(); ctx.arc(g.x, g.y, 18, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; }   // 곧 부활!
+    ctx.fillStyle = '#5b6070'; ctx.strokeStyle = '#1b1f3b'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(g.x, g.y + 4, 11, 5, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.moveTo(g.x - 6, g.y + 3); ctx.lineTo(g.x - 6, g.y - 4); ctx.arc(g.x, g.y - 4, 6, Math.PI, 0); ctx.lineTo(g.x + 6, g.y + 3); ctx.closePath(); ctx.fill(); ctx.stroke();   // 묘비
+    ctx.strokeStyle = '#d1d5db'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(g.x + 9, g.y + 4); ctx.lineTo(g.x + 9, g.y - 12); ctx.stroke();                                              // 꽂힌 검
+    ctx.beginPath(); ctx.moveTo(g.x + 5, g.y - 8); ctx.lineTo(g.x + 13, g.y - 8); ctx.stroke();
+    ctx.fillStyle = HEX[g.team]; ctx.beginPath(); ctx.moveTo(g.x + 9, g.y - 11); ctx.lineTo(g.x + 15, g.y - 9); ctx.lineTo(g.x + 9, g.y - 6); ctx.closePath(); ctx.fill();                          // 팀 색 천 조각
+    ctx.strokeStyle = 'rgba(138,160,255,.95)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(g.x, g.y, 15, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();                              // 부활 진행 고리
+  }
 }

@@ -2,7 +2,7 @@
 // ===== ai.js =====
 // AI 지휘관 — 지휘관 목록, 덱, 배치 구역, 상성표, 특별 이벤트, 전투 중 AI 운영.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['ai.js'] = '2026.12-lab';
+FV['ai.js'] = '2026.12-uw2';
 
 function aiBuyOne() {
   const names = Object.keys(CFG.UNITS).filter(k => CFG.UNITS[k].cost <= S.coin[1] && S.aiPool.includes(k) && k !== 'gate');   // AI는 내 리그에 열린 캐릭터만
@@ -54,7 +54,11 @@ const CTR = [
   ['mage', 'titan', 2], ['mage', 'castle', 1], ['castle', 'titan', 1],
   ['knight', 'pirateship', 1], ['titan', 'pirateship', 1], ['pirateship', 'archer', 1], ['pirateship', 'mage', 1], ['pirateship', 'launcher', 1],
   ['pirateking', 'knight', 2], ['pirateking', 'chicken', 1], ['pirateking', 'assassin', 1],
-  ['titan', 'pirateking', 2], ['mage', 'pirateking', 1], ['archer', 'pirateking', 1], ['fire', 'pirateking', 1]
+  ['titan', 'pirateking', 2], ['mage', 'pirateking', 1], ['archer', 'pirateking', 1], ['fire', 'pirateking', 1],
+  ['undead', 'archer', 2], ['undead', 'mage', 1], ['undead', 'witch', 1], ['undead', 'flower', 1], ['undead', 'angel', 1],                 // 언데드: 원거리 사냥꾼
+  ['knight', 'undead', 1], ['titan', 'undead', 1], ['fire', 'undead', 1], ['launcher', 'undead', 1],                                          // 언데드를 막는 쪽 (기사 1:1, 건물·탱커, 범위 공격)
+  ['reaper', 'titan', 2], ['reaper', 'pirateking', 2], ['reaper', 'castle', 1], ['reaper', 'knight', 1],                                      // 리퍼: 지속 압박으로 탱커·기사 무리 압박
+  ['assassin', 'reaper', 1], ['launcher', 'reaper', 1], ['knight', 'reaper', 1]                                                                // 리퍼를 노리는 쪽
 ];
 
 const COUNTER = {};
@@ -74,6 +78,8 @@ const ZONE = {
   archer:   { d: [.62, .85], x: [.10, .90] },
   witch:    { d: [.72, .90], x: [.25, .75] },
   angel:    { d: [.66, .84], x: [.25, .75] },
+  undead:   { d: [.04, .16], x: [.15, .85] },
+  reaper:   { d: [.78, .92], x: [.28, .72] },      // 리퍼는 최후방
   mage:     { d: [.78, .96], x: [.10, .90] },
   chicken:  { d: [.82, .97], x: [.05, .95] },
   pirateship: { d: [.04, .14], x: [.10, .90] },
@@ -89,12 +95,12 @@ const DECKS = {
   mageMass:     { name: '마법사 몰빵', cards: { mage: 7, knight: 2 }, place: { mage: { d: [.80, .97], x: [.10, .90] } } },
   launcherTrio: { name: '런처 트리오', cards: { launcher: 3, fire: 3, witch: 3 },
                   place: { fire: { d: [.26, .36], x: [.32, .68] }, launcher: { d: [.46, .56], x: [.32, .68] }, witch: { d: [.70, .80], x: [.32, .68] } } },
-  castleHold:   { name: '캐슬 수비', cards: { castle: 1, launcher: 2, witch: 2, archer: 2, chicken: 1, knight: 4 },
+  castleHold:   { name: '캐슬 수비', cards: { castle: 1, launcher: 2, witch: 2, archer: 2, chicken: 1, knight: 5 },
                   place: { castle: { d: [.40, .48], x: [.44, .56] }, launcher: { d: [.62, .72], x: [.36, .64] }, witch: { d: [.76, .88], x: [.36, .64] }, archer: { d: [.70, .85], x: [.15, .85], form: 'line' } } },
   titanFlower:  { name: '타이탄+꽃순이', cards: { titan: 2, flower: 4, assassin: 2, knight: 2 }, place: { flower: { behind: 'titan' } } },
   titanBreak:   { name: '타이탄 돌파', cards: { titan: 2, arma: 3, fire: 2, assassin: 2, knight: 3 }, place: { fire: { behind: 'titan' } } },
-  balanced:     { name: '균형 덱', cards: { titan: 1, launcher: 1, archer: 3, knight: 8, fire: 1, chicken: 1, assassin: 1 } },
-  paintPress:   { name: '색칠 압박', cards: { chicken: 3, fire: 2, knight: 13, archer: 1 } },
+  balanced:     { name: '균형 덱', cards: { titan: 1, launcher: 1, archer: 3, knight: 9, fire: 1, chicken: 1, assassin: 1 } },
+  paintPress:   { name: '색칠 압박', cards: { chicken: 5, fire: 2, knight: 12, archer: 1 } },
   // 정석을 깨는 반(反)메타 덱
   antiLauncher: { name: '런처 사냥', cards: { knight: 18, assassin: 6 } },
   antiTitan:    { name: '타이탄 사냥', cards: { mage: 4, knight: 14 } },
@@ -107,6 +113,8 @@ const DECKS = {
   // 가든·헤븐 리그
   moleField:    { name: '두더지 지뢰밭', cards: { mole: 4, launcher: 2, knight: 10 }, place: { mole: { d: [.04, .18], x: [.12, .88] } } },
   angelSquad:   { name: '천사 부대', cards: { angel: 3, pirateking: 1, archer: 4, knight: 8 }, place: { angel: { d: [.66, .80], x: [.25, .75] } } },
+  reaperDeck:   { name: '리퍼 덱', cards: { reaper: 2, titan: 2, fire: 1, flower: 1, witch: 1, knight: 4 }, place: { reaper: { d: [.84, .95], x: [.30, .70] }, witch: { d: [.68, .80], x: [.25, .75] }, flower: { behind: 'titan' }, fire: { behind: 'titan' } } },
+  undeadRush:   { name: '언데드 돌격', cards: { undead: 3, titan: 2, pirateking: 1, knight: 11 }, place: { undead: { d: [.10, .22], x: [.35, .65] } } },
   gateKeeper:   { name: '천상의 문', cards: { gate: 1, titan: 2, archer: 4, angel: 1, knight: 6 }, place: { gate: { d: [.45, .58], x: [.42, .58] } } }
 };
 
@@ -129,6 +137,8 @@ const COMMANDERS = [
   { id: 'hook',    name: '갈고리 선장 후크',   style: '갈고리 군단', decks: ['hookLegion'], min: 5, need: ['pirateking'] },
   { id: 'mori',    name: '땅꾼 모리',         style: '두더지 지뢰밭', decks: ['moleField'], min: 4, need: ['mole'] },
   { id: 'seraph',  name: '성녀 세라핌',       style: '천사 부대',   decks: ['angelSquad'], min: 6, need: ['angel'] },
+  { id: 'charon',  name: '사신 카론',         style: '리퍼 덱',     decks: ['reaperDeck'], min: 7, need: ['reaper'] },
+  { id: 'grim',    name: '묘지기 그림',       style: '언데드 돌격', decks: ['undeadRush'], min: 7, need: ['undead'] },
   { id: 'gabriel', name: '문지기 가브리엘',   style: '천상의 문',   decks: ['gateKeeper'], min: 6, need: ['gate'] }
 ];
 
@@ -284,7 +294,7 @@ const HORDES = [
   { key: 'archer',   name: '궁수 대군',        cards: { archer: 20 }, place: { archer: { d: [.66, .86], x: [.05, .95], form: 'arc' } } },
   { key: 'castle',   name: '캐슬 군단',        cards: { castle: 6, knight: 10 }, place: { castle: { d: [.36, .58], x: [.08, .92] } } },
   { key: 'mage',     name: '마법사 군단',      cards: { mage: 8, witch: 2, knight: 2 } },
-  { key: 'chicken',  name: '런치킨 떼',        cards: { chicken: 10, knight: 10 } },
+  { key: 'chicken',  name: '런치킨 떼',        cards: { chicken: 15, knight: 10 } },
   { key: 'titan',    name: '타이탄 군단',      cards: { titan: 8, flower: 2 } },
   { key: 'launcher', name: '런처 포대',        cards: { launcher: 6, fire: 3, knight: 7 } },
   { key: 'arma',     name: '아르마딜로 돌격대', cards: { arma: 10, knight: 10 } }
@@ -330,7 +340,7 @@ function specialCommander(ev) {
   return Object.assign({}, pick(base), { name, event: 'aug', accFixed: true });
 }
 
-const LATE_GOOD = ['archer', 'knight', 'titan', 'assassin', 'launcher', 'fire', 'chicken'];   // 후반에 즉각 승부를 내는 카드
+const LATE_GOOD = ['archer', 'knight', 'titan', 'assassin', 'launcher', 'fire', 'chicken', 'undead', 'reaper'];   // 후반에 즉각 승부를 내는 카드
 
 const LATE_BAD = ['castle', 'mage', 'witch', 'flower'];                                       // 라인전용 카드는 후반에 도움이 적음
 

@@ -2,7 +2,7 @@
 // ===== config.js =====
 // 숫자 설정 모음 — 캐릭터 능력치(CFG), 코인 속도, 리그, 팔레트 확률, 이벤트·AI 난이도 등. 밸런스 패치는 보통 이 파일만 바꾸면 돼요.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['config.js'] = '2026.12-lab';
+FV['config.js'] = '2026.12-uw2';
 
 const CFG = {
   PREP: 60,            // 전투 전 준비 시간(초)
@@ -48,7 +48,11 @@ const CFG = {
     // 엔젤: 약한 원거리 서포터. 주기적으로 '천사의 가호' 장판을 아군 쪽에 펼쳐요 (bcool 재시전 간격, bzone 지속, br 반경, bspd 공속 배율, bonus 보너스 피해 비율, every 몇 번째 타격마다, bheal 4증강 초당 회복 비율)
     angel: { name: '엔젤', icon: '😇', cost: 3, hp: 70, atk: 30, spd: 8, rate: 1.5, range: 100, r: 11, trail: 3, ai: 'angel', bcool: 5, bzone: 4, br: 70, bspd: 1.2, bonus: 0.6, every: 3, bheal: 0.015 },
     // 천상의 문: 건물. 문이 있으면 카드로 소환한 캐릭터가 문에서 나오고, 체력 cloneHp·공격력 cloneAtk 배율의 복제체도 함께 나와요 (복제체는 색칠 안 함, 팀당 문 1개)
-    gate: { name: '천상의 문', icon: '⛩️', cost: 3, hp: 120, atk: 0, spd: 0, rate: 0, range: 0, r: 16, trail: 0, ai: 'gate', cloneHp: 1, cloneAtk: 0.5 }
+    gate: { name: '천상의 문', icon: '⛩️', cost: 3, hp: 120, atk: 0, spd: 0, rate: 0, range: 0, r: 16, trail: 0, ai: 'gate', cloneHp: 1, cloneAtk: 0.5 },
+    // 언데드: 약한 기사. 죽으면 무덤이 생기고 reviveT초 뒤 은신 유령(UNDERWORLD_UNITS.ghost)으로 부활해요
+    undead: { name: '언데드', icon: '💀', cost: 2, hp: 110, atk: 40, spd: 9, rate: 1.1, range: 0, r: 11, trail: 5, ai: 'melee' },
+    // 리퍼(사신): 원거리. 맞은 적은 영구 화상(초당 burn, 쉴드·피해 감소 무시). crowEvery초마다 까마귀 2마리 소환(첫 소환 crowFirst초, 동시에 최대 crowCap마리)
+    reaper: { name: '리퍼', icon: '☠️', cost: 4, hp: 300, atk: 50, spd: 8, rate: 1.3, range: 110, r: 15, trail: 4, ai: 'reaper', burn: 10, crowFirst: 1.5, crowEvery: 4, crowCap: 8 }
   }
 };
 
@@ -65,7 +69,8 @@ const LEAGUES = [                                  // min = 리그 시작 통솔
   { name: '스톤 리그',   min: 300, unlock: ['castle'] },
   { name: '가든 리그',   min: 400, unlock: ['arma', 'flower', 'mole'] },
   { name: '오션 리그',   min: 500, unlock: ['pirateship', 'pirateking'] },
-  { name: '헤븐 리그',   min: 600, unlock: ['angel', 'gate'] }
+  { name: '헤븐 리그',   min: 600, unlock: ['angel', 'gate'] },
+  { name: '언더월드 리그', min: 700, unlock: ['undead', 'reaper'] }
 ];
 
 const POWER = { ai: 20, pvp: 40 };                 // 승패에 따른 통솔력 기준값 (실제로는 점유율 차이에 따라 ±2)
@@ -137,6 +142,20 @@ const ALIEN_UNITS = {                                                  // 외계
   raygun:    { name: '광선총 외계인', icon: '🛸', cost: 1, hp: 100, atk: 55, spd: 8, rate: 1.2, range: 100, r: 11, arrow: 5, pierce: true, beam: true, ai: 'ranged', alien: true },
   ufo:       { name: 'UFO', icon: '🛸', cost: 3, hp: 150, atk: 0, spd: 0, rate: 0, range: 0, r: 18, ai: 'ufo', alien: true },
   blackhole: { name: '블랙홀', icon: '🕳️', cost: 3, hp: 150, atk: 0, spd: 0, rate: 0, range: 0, r: 16, ai: 'blackhole', alien: true }
+};
+
+// ---------- 언더월드 리그 ----------
+const UNDEAD = {
+  reviveT: 3,          // 언데드가 죽고 유령으로 부활하기까지 (초)
+  reveal: 2,           // 유령이 공격한 뒤 모습을 드러내는 시간 (초)
+  heavyHp: 200,        // 유령이 약하게 때리는 대상: 체력이 이 값 이상이거나 건물
+  heavyMul: 1 / 3,     // 그 대상에게 주는 피해 배율 (60 → 20)
+  second: 0.5,         // 5증강: 두 번째로 부활한 유령의 공격력 배율
+  secondWait: 1        // 5증강: 유령이 죽고 다시 부활하기까지 (초)
+};
+const UNDERWORLD_UNITS = {                          // 소환 카드가 아닌 특수 유닛
+  ghost: { name: '유령', icon: '👻', cost: 0, hp: 80, atk: 60, spd: 10, rate: 0.8, range: 0, r: 11, trail: 5, ai: 'melee' },
+  crow:  { name: '까마귀', icon: '🐦‍⬛', cost: 0, hp: 40, atk: 30, spd: 15, rate: 1.1, range: 0, r: 8, trail: 0, ai: 'melee' }
 };
 
 // ---------- 이펙트 ----------
