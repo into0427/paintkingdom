@@ -23,7 +23,8 @@ const COLORS = [
   { id: 'rainbow', name: '무지개', anim: 'rainbow', tier: 2 },
   { id: 'aurora',  name: '오로라', anim: 'aurora', tier: 2, sw: 'linear-gradient(135deg,#34d399,#6366f1 55%,#a855f7)' },
   { id: 'lava',    name: '용암',   anim: 'lava', tier: 2, sw: 'linear-gradient(135deg,#fde047,#f97316 50%,#b91c1c)' },
-  { id: 'cyber',   name: '사이버', anim: 'cyber', tier: 2, sw: 'linear-gradient(135deg,#ff2bd6,#00e5ff)' }
+  { id: 'cyber',   name: '사이버', anim: 'cyber', tier: 2, sw: 'linear-gradient(135deg,#ff2bd6,#00e5ff)' },
+  { id: 'xmas',    name: '🎄 크리스마스', anim: 'xmas', tier: 2, event: 'xmas', sw: 'linear-gradient(135deg,#d62839,#ffffff 50%,#1f8a4c)' }   // 크리스마스 이벤트 한정 (일반 팔레트에선 안 나와요)
 ];
 
 const isOpen = c => TEST_UNLOCK_ALL || c.tier === 0 || UNLOCKED.includes(c.id);
@@ -34,11 +35,17 @@ function hsl2hex(h, sat, l) {
   return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 }
 
+function mixHex(a, b, k) {                          // 두 색을 k(0~1)만큼 섞기
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+
 const ANIM = {                                     // 계속 변하는 색상들: 시간(초) -> [내 색, 상대 색]
   rainbow: t => { const h = (t * 30) % 360; return [hsl2hex(h, .85, .55), hsl2hex(h + 180, .85, .55)]; },
   aurora:  t => { const h = 225 + 55 * Math.sin(t * .5); return [hsl2hex(h, .75, .55), hsl2hex(h + 150, .7, .5)]; },
   lava:    t => { const h = 18 + 14 * Math.sin(t * .8); return [hsl2hex(h, 1, .5 + .06 * Math.sin(t * 2.2)), hsl2hex(205, .85, .45)]; },
-  cyber:   t => { const h = 242 + 58 * Math.sin(t * 1.1); return [hsl2hex(h, 1, .55), hsl2hex(78, 1, .45)]; }
+  cyber:   t => { const h = 242 + 58 * Math.sin(t * 1.1); return [hsl2hex(h, 1, .55), hsl2hex(78, 1, .45)]; },
+  xmas:    t => { const k = Math.max(0, Math.min(1, (Math.sin(t * 1.1) * 1.6 + 1) / 2)); return [mixHex('#d62839', '#1f8a4c', k), '#3aa0ff']; }   // 내 색은 빨강↔초록으로 번갈아, 상대는 구분되게 하늘색
 };
 
 function applyColors() {                           // 선택한 색을 게임 전체에 적용 (1 = 나, 2 = 상대)

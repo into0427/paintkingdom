@@ -2,7 +2,7 @@
 // ===== animations.js =====
 // 움직이는 연출 — 홈 화면 배경, 로딩 화면(팁 포함), 결과 화면 1(점유율 애니메이션).
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['animations.js'] = '2026.11.24-1';
+FV['animations.js'] = '2026.12-xmas2';
 
 const BLOBS = [];
 
@@ -18,10 +18,38 @@ const BLOBS = [];
 const CAST = [[1, 'titan', 50, 0], [1, 'archer', 84, -38], [1, 'knight', 112, 10], [1, 'flower', 158, 4],
               [2, 'mage', 204, 4], [2, 'assassin', 252, 10], [2, 'fire', 292, -38], [2, 'witch', 320, 6]];
 
+const XBLOBS = [];                                  // 크리스마스 홈 배경: 가장자리에만 은은하게 몇 개
+(function () {
+  const pal = ['#ff8a96', '#5fcf97', '#ffe27a', '#8ab8ff'], pos = [[.04, .14], [.96, .1], [-.03, .5], [1.03, .44], [.07, .8], [.95, .76]];
+  pos.forEach((p, i) => XBLOBS.push({ fx: p[0], fy: p[1], r: 34 + (i % 3) * 7, ph: i * 1.3, a: .3, c: pal[i % 4] }));
+})();
+
+function drawHomeXmas(hx, Hh) {                     // 크리스마스 기간의 홈 배경: 차분한 눈 내리는 겨울 느낌
+  const g = hx.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, '#f4f8ff'); g.addColorStop(.6, '#e9f2ff'); g.addColorStop(1, '#dce9fb');
+  hx.fillStyle = g; hx.fillRect(0, 0, 360, Hh);
+  for (const b of XBLOBS) {
+    const cx = b.fx * 360, cy = b.fy * Hh;
+    hx.globalAlpha = b.a; hx.fillStyle = b.c; hx.beginPath();
+    for (let i = 0; i <= 28; i++) {
+      const a = i / 28 * TAU, k = b.r * (1 + .09 * Math.sin(a * 3 + clock * 1.2 + b.ph) + .06 * Math.sin(a * 5 - clock + b.ph));
+      if (i) hx.lineTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k); else hx.moveTo(cx + Math.cos(a) * k, cy + Math.sin(a) * k);
+    }
+    hx.closePath(); hx.fill();
+  }
+  hx.globalAlpha = 1;
+  const w = hx.createRadialGradient(180, 150, 10, 180, 150, 210);   // 로고 뒤에 은은한 흰 빛
+  w.addColorStop(0, 'rgba(255,255,255,.9)'); w.addColorStop(1, 'rgba(255,255,255,0)');
+  hx.fillStyle = w; hx.fillRect(0, 0, 360, Hh);
+  hx.fillStyle = '#d3e3f8'; hx.beginPath(); hx.moveTo(0, Hh - 96); hx.quadraticCurveTo(110, Hh - 128, 210, Hh - 92); hx.quadraticCurveTo(300, Hh - 64, 360, Hh - 100); hx.lineTo(360, Hh); hx.lineTo(0, Hh); hx.closePath(); hx.fill();   // 먼 언덕
+  hx.fillStyle = '#ffffff'; hx.beginPath(); hx.moveTo(0, Hh - 62); hx.quadraticCurveTo(90, Hh - 96, 190, Hh - 64); hx.quadraticCurveTo(280, Hh - 36, 360, Hh - 70); hx.lineTo(360, Hh); hx.lineTo(0, Hh); hx.closePath(); hx.fill();   // 눈 쌓인 앞 언덕
+  hx.strokeStyle = '#b9d0f0'; hx.lineWidth = 2; hx.beginPath(); hx.moveTo(0, Hh - 62); hx.quadraticCurveTo(90, Hh - 96, 190, Hh - 64); hx.quadraticCurveTo(280, Hh - 36, 360, Hh - 70); hx.stroke();
+}
+
 function drawHome() {
   const hc = $('hcv'), Hh = $('wrap').offsetHeight || 770;
   if (hc.height !== Hh) { hc.width = 360; hc.height = Hh; }
   const hx = hc.getContext('2d');
+  if (document.body.classList.contains('xmas')) { drawHomeXmas(hx, Hh); return; }   // 크리스마스 기간엔 캐릭터와 큰 얼룩 없이 차분하게
   hx.fillStyle = '#fbfbf8'; hx.fillRect(0, 0, 360, Hh);
   for (const b of BLOBS) {
     const cx = b.fx * 360, cy = b.fy * Hh;

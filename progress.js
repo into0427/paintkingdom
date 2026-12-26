@@ -2,7 +2,7 @@
 // ===== progress.js =====
 // 통솔력 / 리그 / 전투 결과 처리 (결과 화면 2의 글 내용 포함).
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['progress.js'] = '2026.12-lab';
+FV['progress.js'] = '2026.12-xmas';
 
 function leagueIdx(p) { let i = 0; LEAGUES.forEach((l, n) => { if (p >= l.min) i = n; }); return i; }
 
@@ -38,6 +38,7 @@ function showOutcome(a, b) {                       // 종료 화면에 통솔력
   if (r.earned) h += `<br>🎁 팔레트 +${r.earned}`;
   const drops = a > b ? LAB.dropWin : a < b ? LAB.dropLose : LAB.dropDraw;      // 판이 끝나면 물감 방울
   SAVE.drops = (SAVE.drops || 0) + drops; h += `<br>🧪 물감 방울 +${drops} (페인트 실험실에서 써요)`;
+  h += xmasResult(a, b);
   evalMissions(missionCtx(a, b)).forEach(m => { h += `<br>✅ 미션 완료! ${m.txt} (+${MISSION_GEMS[m.lv - 1]}💎)`; });
   if (S.event) {                                   // 특별 지휘관 보상
     if (S.event.type === 'jackpot') {              // 보석 잭팟: 승패와 상관없이 처치 수 × 보석
@@ -48,6 +49,24 @@ function showOutcome(a, b) {                       // 종료 화면에 통솔력
   }
   persist();
   $('pinfo').innerHTML = h; syncOpal();
+}
+
+/* ---------- 크리스마스 이벤트 ---------- */
+const xmasForce = /[?&]xmas\b/.test(location.search);                     // 주소 뒤에 ?xmas 를 붙이면 날짜와 상관없이 이벤트 테스트
+function xmasToday() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function xmasThemeOn() { const t = xmasToday(); return xmasForce || (t >= XMAS.themeFrom && t <= XMAS.themeTo); }
+function xmasQuestOn() { const t = xmasToday(); return xmasForce || (t >= XMAS.questFrom && t <= XMAS.questTo); }
+function xmasState() { return (SAVE.xmas && typeof SAVE.xmas === 'object') ? SAVE.xmas : (SAVE.xmas = { streak: 0, day: '', claimed: false }); }
+
+function xmasResult(a, b) {                         // 판이 끝날 때마다 연승 기록 → 달성하면 크리스마스 팔레트 지급
+  if (!xmasQuestOn()) return '';
+  const x = xmasState(), t = xmasToday();
+  if (x.claimed) return '';
+  if (x.day !== t) { x.day = t; x.streak = 0; }
+  const prev = x.streak;
+  if (a > b) x.streak++; else if (a < b) x.streak = 0;
+  if (x.streak >= XMAS.streak) { x.claimed = true; SAVE.xmasPal = (SAVE.xmasPal || 0) + 1; return `<br>🎄 ${XMAS.streak}연승 달성! 🎁 크리스마스 팔레트를 받았어요! (팔레트 화면에서 열어요)`; }
+  return `<br>🎄 크리스마스 연승 ${x.streak}/${XMAS.streak}` + (a < b && prev > 0 ? ' (연패로 초기화…)' : '');
 }
 
 function syncOpal() { $('opal').hidden = SAVE.palettes <= 0; $('opal').textContent = `🎨 팔레트 열기 (${SAVE.palettes})`; }

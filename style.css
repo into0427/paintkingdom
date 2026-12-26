@@ -238,3 +238,42 @@ html,body{margin:0;height:100%;background:#0f1226;overflow:hidden;font-family:"J
 .simt{width:100%;box-sizing:border-box;background:#2b3060;color:#fff;border:2px solid #4a5090;border-radius:8px;padding:6px 8px;font-size:13px;font-family:inherit}
 #simOut{flex:1;min-height:0;overflow:auto;margin:0;background:#10143a;border-radius:10px;padding:8px;font-size:11px;line-height:1.4;white-space:pre;font-family:Consolas,monospace;color:#cfd5ff;user-select:text;-webkit-user-select:text}
 #simCustom{display:flex;flex-direction:column;gap:6px}
+
+/* 🎄 크리스마스 */
+#xmas{position:absolute;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+#xmas[hidden]{display:none}
+#xgar{position:absolute;left:0;top:0;width:100%;height:34px}
+.xlt{animation:xblink 1.6s ease-in-out infinite}
+.xl2{animation-delay:.4s}.xl3{animation-delay:.8s}.xl4{animation-delay:1.2s}
+@keyframes xblink{0%,100%{opacity:1}50%{opacity:.3}}
+.xf{position:absolute;top:-12px;background:#fff;border-radius:50%;box-shadow:0 0 4px 1px rgba(140,180,255,.95);opacity:.9;animation:xfall linear infinite}
+@keyframes xfall{0%{transform:translate(0,-10px)}50%{transform:translate(16px,400px)}100%{transform:translate(-8px,800px)}}
+#xdeco{position:absolute;left:0;right:0;bottom:0;height:64px;pointer-events:none;z-index:29}
+#xdeco[hidden]{display:none}
+#xdeco span{position:absolute;bottom:4px;font-size:40px;filter:drop-shadow(0 3px 0 rgba(27,31,59,.35))}
+#xdeco .xd1{left:8px;font-size:50px;animation:bob 3s ease-in-out infinite}
+#xdeco .xd2{left:62px;font-size:30px}
+#xdeco .xd3{right:10px;font-size:46px;animation:bob 2.6s ease-in-out infinite}
+#xbanner{margin-top:8px;max-width:310px;padding:5px 12px;border-radius:14px;border:3px solid #1b1f3b;background:linear-gradient(135deg,#ffe3e6,#fff 50%,#dff5e6);color:#1b1f3b;font-size:13px;line-height:1.35;text-align:center;box-shadow:0 3px 0 #1b1f3b}
+#xbanner[hidden]{display:none}
+#xbanner span{color:#d62839}
+body.xmas #bStart{background:linear-gradient(#ff5a64,#d62839);color:#fff;text-shadow:0 2px 0 #7a1020}
+body.xmas #palxmas{background:linear-gradient(#ff5a64,#d62839);color:#fff;text-shadow:0 2px 0 #7a1020}
+#palxmas{margin-bottom:4px}
+#palxmas[hidden]{display:none}
+
+/* 🎄 크리스마스 홈 화면 정리 (색감·간격) */
+body.xmas #logo .l1{color:#2e9b5f}
+body.xmas #logo .l2{color:#e03a4a}
+body.xmas .sub{color:#2b3a67}
+body.xmas .who{background:#fff}
+body.xmas .hbtns{gap:10px}
+body.xmas #lfill{background:repeating-linear-gradient(-45deg,#d62839 0 8px,#fff 8px 16px)}
+body.xmas #bSel{background:#fff}
+body.xmas #bPal,body.xmas #bProf{background:#e4f6ea}
+body.xmas #bMis,body.xmas #bTut{background:#ffe9ec}
+body.xmas #bLab{background:#e3eeff}
+#xdeco{height:70px}
+#xdeco span{bottom:12px}
+#xbanner{margin-top:6px;padding:4px 12px;font-size:13px;line-height:1.3;border-width:2px;box-shadow:0 2px 0 #1b1f3b}
+.xf{box-shadow:0 0 3px 1px rgba(140,180,255,.8)}

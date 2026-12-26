@@ -2,7 +2,7 @@
 // ===== screens.js =====
 // 화면들 — 소환 버튼 줄, 캐릭터 선택, 튜토리얼 글, 홈 화면 글자들.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['screens.js'] = '2026.12-underworld';
+FV['screens.js'] = '2026.12-xmas';
 
 function ui() {
   $('phase').textContent = S.phase === 'prep' ? '🎨 전투 준비' : S.phase === 'battle' ? '⚔️ 전투 중' : '🏁 종료';
@@ -42,6 +42,7 @@ function show(name) {                              // 화면 전환: home / sele
   screen = name; if (name === 'home') refreshHome();
   if (name === 'home' || name === 'game') applyColors();            // 이벤트 상대 색은 게임 화면에서만 적용
   for (const id of ['home', 'select', 'profile', 'palette', 'augscr', 'missions', 'settings', 'tutorial', 'lab', 'sim']) $(id).hidden = id !== name;
+  xmasSync(name);
 }
 
 function buildShop() {                             // 선택한 캐릭터만 소환 버튼으로 만들기
@@ -133,8 +134,10 @@ function refreshHome() {
   $('lfill').style.width = Math.max(0, Math.min(100, (SAVE.power - lg.min) / (nx ? nx.min - lg.min : 100) * 100)) + '%';
   const toPal = (Math.floor(SAVE.maxPower / PALETTE_STEP) + 1) * PALETTE_STEP - SAVE.power;   // 지금 통솔력에서 다음 팔레트 지점까지 (졌을 때도 정확히)
   $('lmsg').textContent = (nx ? `다음 리그까지 ${nx.min - SAVE.power} · ` : '') + `다음 팔레트까지 ${toPal}`;
-  $('palN').textContent = SAVE.palettes ? `(${SAVE.palettes})` : '';
-  $('bPal').classList.toggle('glow', SAVE.palettes > 0);
+  const pn = (SAVE.palettes || 0) + (SAVE.xmasPal || 0);
+  $('palN').textContent = pn ? `(${pn})` : '';
+  $('bPal').classList.toggle('glow', pn > 0);
+  xmasBanner();
   $('labN').textContent = SAVE.drops ? `(${SAVE.drops})` : '';
   $('bLab').classList.toggle('glow', (SAVE.drops || 0) >= LAB.entry || !!(SAVE.lab && SAVE.lab.on));
 }
@@ -411,4 +414,36 @@ function initSim() {
   $('simStop').onclick = () => { simStop = true; };
   $('simBack').onclick = () => { if (!simBusy) show('settings'); };
   $('simCopy').onclick = () => { const t = $('simOut').textContent; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => { $('simProg').textContent = '복사했어요!'; }); else { const r = document.createRange(); r.selectNodeContents($('simOut')); const g = getSelection(); g.removeAllRanges(); g.addRange(r); } };
+}
+
+/* ====================================================
+   🎄 크리스마스 분위기 (config.js의 XMAS 기간 동안: 눈, 전구, 산타 모자, 이벤트 배너)
+   ==================================================== */
+function xmasSync(name) {                            // 화면이 바뀔 때마다 장식 켜고 끄기 (게임 화면에서는 꺼요)
+  const on = xmasThemeOn();
+  $('xmas').hidden = !(on && name !== 'game');
+  $('xdeco').hidden = !(on && name === 'home');
+  document.body.classList.toggle('xmas', on);
+}
+
+function xmasBanner() {                              // 홈 화면의 이벤트 안내 (한 줄로 간단히)
+  const b = $('xbanner'), x = xmasState();
+  if (xmasQuestOn() && !x.claimed) { b.hidden = false; b.innerHTML = `<b>🎄 오늘 ${XMAS.streak}연승</b> → 🎁 크리스마스 팔레트 <span>(${x.day === xmasToday() ? x.streak : 0}/${XMAS.streak})</span>`; }
+  else if ((SAVE.xmasPal || 0) > 0) { b.hidden = false; b.innerHTML = `🎁 크리스마스 팔레트 <span>${SAVE.xmasPal}개</span> 도착! 팔레트에서 열어요`; }
+  else if (x.claimed && xmasThemeOn()) { b.hidden = false; b.textContent = '🎅 메리 크리스마스!'; }
+  else b.hidden = true;
+}
+
+function initXmas() {
+  const snow = $('xsnow'), cols = ['#d62839', '#ffd84d', '#1f8a4c', '#2f6bff'];
+  for (let i = 0; i < 26; i++) {                     // 눈송이
+    const f = document.createElement('i'), sz = 3 + Math.random() * 4;
+    f.className = 'xf'; f.style.cssText = `left:${(Math.random() * 100).toFixed(1)}%;width:${sz.toFixed(1)}px;height:${sz.toFixed(1)}px;animation-duration:${(7 + Math.random() * 8).toFixed(1)}s;animation-delay:-${(Math.random() * 14).toFixed(1)}s;opacity:${(.6 + Math.random() * .4).toFixed(2)}`;
+    snow.appendChild(f);
+  }
+  let g = '<path d="M0 6 Q22 26 45 8 T90 8 T135 8 T180 8 T225 8 T270 8 T315 8 T360 8" fill="none" stroke="#1b4d2e" stroke-width="3"/>';   // 전구 줄
+  for (let i = 0; i < 9; i++) { const x = 22 + i * 40, y = 15 + Math.sin(i * 2.1) * 4; g += `<line x1="${x}" y1="${y - 6}" x2="${x}" y2="${y - 1}" stroke="#1b4d2e" stroke-width="2"/><ellipse class="xlt xl${i % 4 + 1}" cx="${x}" cy="${y + 4}" rx="5" ry="7" fill="${cols[i % 4]}" stroke="#1b1f3b" stroke-width="1.5"/>`; }
+  $('xgar').innerHTML = g;
+  if (xmasThemeOn()) document.querySelectorAll('.crown, .lcrown').forEach(e => { e.textContent = '🎅'; });   // 왕관 대신 산타 모자
+  xmasSync('home');
 }

@@ -2,7 +2,7 @@
 // ===== main.js =====
 // 시작 준비 — 변수, 저장 불러오기, 버튼 연결, 게임 루프. (거의 안 바꿔요)
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['main.js'] = '2026.12-sim';
+FV['main.js'] = '2026.12-xmas';
 
 /* ====================================================
    설정 (CONFIG) — 여기 숫자를 바꾸면 밸런스가 바뀝니다
@@ -192,7 +192,12 @@ $('palback').onclick = () => { if (palFrom === 'game') syncOpal(); show(palFrom)
 
 $('palopen').onclick = () => {
   if (palBusy || SAVE.palettes <= 0) return;
-  palBusy = true; $('palres').innerHTML = ''; pal.phase = 'open'; pal.t = 0; pal.res = null; pal.shown = false; palUI();
+  palBusy = true; $('palres').innerHTML = ''; pal.kind = 'normal'; pal.phase = 'open'; pal.t = 0; pal.res = null; pal.shown = false; palUI();
+};
+
+$('palxmas').onclick = () => {                      // 🎁 크리스마스 팔레트 열기
+  if (palBusy || !(SAVE.xmasPal > 0)) return;
+  palBusy = true; $('palres').innerHTML = ''; pal.kind = 'xmas'; pal.phase = 'open'; pal.t = 0; pal.res = null; pal.shown = false; palUI();
 };
 
 /* ====================================================
@@ -225,6 +230,7 @@ $('mback').onclick = () => show('home');
 
 initLab();
 initSim();
+initXmas();
 
 /* ====================================================
    캐릭터 그림(이모지 대신) / 배경음악 / 설정 / 백업
