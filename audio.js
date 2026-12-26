@@ -2,10 +2,15 @@
 // ===== audio.js =====
 // 배경음악 / 소리 설정.
 // (이 파일만 바꿔서 올리면 돼요. 아래 줄의 버전 번호로 설정 화면에서 확인할 수 있어요)
-FV['audio.js'] = '2026.11.24-1';
+FV['audio.js'] = '2026.12-xmas';
 
 // 배경음악 파일: index.html과 같은 곳(저장소 맨 위)에 main.mp3 / prep.mp3 / battle.mp3 를 올리면 돼요. 안 보이면 audio 폴더, 그다음 원래 이름(main_mp3.mp3 등)도 찾아봐요
 const BGM = { home: ['main.mp3', 'audio/main.mp3', 'main_mp3.mp3'], prep: ['prep.mp3', 'audio/prep.mp3', 'prep_mp3.mp3'], battle: ['battle.mp3', 'audio/battle.mp3', 'battle_mp3.mp3'] };
+
+// 크리스마스 기간(config.js의 XMAS.themeFrom ~ themeTo)에는 캐럴 곡을 먼저 찾아요. 캐럴 파일이 없으면 위의 원래 곡이 나와요.
+// 파일 이름: mainCh.mp3 / prepCh.mp3 / battleCh.mp3 (저장소 맨 위, index.html과 같은 곳)
+const BGM_XMAS = { home: 'mainCh.mp3', prep: 'prepCh.mp3', battle: 'battleCh.mp3' };
+if (xmasThemeOn()) for (const k in BGM_XMAS) BGM[k].unshift(BGM_XMAS[k], 'audio/' + BGM_XMAS[k]);
 
 const SND = { music: true, vol: .6 };
 
